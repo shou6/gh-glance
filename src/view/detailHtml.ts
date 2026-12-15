@@ -1,4 +1,10 @@
-import type { DetailCheck, DetailComment, DetailThread, ItemDetail } from '../github/itemDetail';
+import type {
+  DetailCheck,
+  DetailComment,
+  DetailReview,
+  DetailThread,
+  ItemDetail,
+} from '../github/itemDetail';
 import { Translate, formatRelativeTime, reviewText } from './presentation';
 
 /** 詳細パネルで使える操作。設定で 1 つずつオンにする */
@@ -27,35 +33,97 @@ function escapeHtml(text: string): string {
     .replace(/'/g, '&#39;');
 }
 
+/** 色は VS Code のテーマの変数を使い、ライトテーマにも合わせる。状態の色はアイコンだけに付ける */
 const STYLE = `
-body { font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); color: var(--vscode-foreground); padding: 0 20px 40px; max-width: 980px; }
-a { color: var(--vscode-textLink-foreground); }
-h1 { font-size: 1.5em; margin: 16px 0 4px; }
-h2 { font-size: 1.1em; margin: 28px 0 8px; border-bottom: 1px solid var(--vscode-panel-border); padding-bottom: 4px; }
-.meta { color: var(--vscode-descriptionForeground); margin-bottom: 8px; }
-.badge { display: inline-block; padding: 1px 8px; border-radius: 10px; margin-right: 6px; font-size: 0.9em; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }
-.state-OPEN { background: var(--vscode-charts-green); color: #fff; }
-.state-CLOSED { background: var(--vscode-charts-red); color: #fff; }
-.state-MERGED { background: var(--vscode-charts-purple); color: #fff; }
-.toolbar { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
-button { font-family: inherit; color: var(--vscode-button-secondaryForeground); background: var(--vscode-button-secondaryBackground); border: none; padding: 4px 10px; cursor: pointer; border-radius: 2px; }
-button:hover { background: var(--vscode-button-secondaryHoverBackground); }
+body { margin: 0; padding: 0; color: var(--vscode-foreground); background: var(--vscode-editor-background); font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); line-height: 1.5; }
+a { color: var(--vscode-textLink-foreground); text-decoration: none; }
+a:hover { color: var(--vscode-textLink-activeForeground); text-decoration: underline; }
+code { font-family: var(--vscode-editor-font-family); font-size: 0.92em; }
+.header { padding: 20px 28px 14px; border-bottom: 1px solid var(--vscode-panel-border); display: flex; flex-direction: column; gap: 8px; }
+.title-row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 20px; }
+h1 { margin: 0; font-size: 1.6em; font-weight: 600; line-height: 1.35; }
+h1 .number { color: var(--vscode-descriptionForeground); font-weight: 400; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 2px; }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--vscode-descriptionForeground); }
+.meta strong { color: var(--vscode-foreground); }
+.branch { padding: 1px 6px; border-radius: 4px; background: var(--vscode-textCodeBlock-background); color: var(--vscode-textPreformat-foreground); }
+.pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px; border-radius: 999px; font-size: 0.92em; font-weight: 600; color: #ffffff; }
+.pill svg { width: 12px; height: 12px; }
+.pill-open { background: #238636; }
+.pill-draft { background: #6e7681; }
+.pill-closed { background: #da3633; }
+.pill-merged { background: #8957e5; }
+.layout { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px 32px; padding: 20px 28px 40px; }
+.main { flex: 999 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+.rail { flex: 1 1 260px; max-width: 100%; display: flex; flex-direction: column; gap: 16px; }
+section > h2 { margin: 0 0 8px; font-size: 1.05em; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.count { padding: 0 7px; border-radius: 999px; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); font-size: 0.85em; font-weight: 400; }
+.card { border: 1px solid var(--vscode-panel-border); border-radius: 6px; overflow: hidden; }
+.card + .card { margin-top: 10px; }
+.card-header { display: flex; align-items: center; gap: 8px; padding: 7px 14px; background: var(--vscode-editorWidget-background); border-bottom: 1px solid var(--vscode-panel-border); color: var(--vscode-descriptionForeground); }
+.card-header strong { color: var(--vscode-foreground); }
+.card-header .path { color: var(--vscode-textPreformat-foreground); }
+.card-body { padding: 8px 16px; overflow-wrap: anywhere; }
+.card-body img { max-width: 100%; }
+.card-body pre { padding: 8px; overflow-x: auto; background: var(--vscode-textCodeBlock-background); }
+.thread-comment { display: flex; gap: 10px; padding: 10px 16px; }
+.thread-comment + .thread-comment { border-top: 1px solid var(--vscode-panel-border); }
+.thread-comment .text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.thread-comment .text > :first-child { margin-top: 2px; }
+.thread-comment .text > :last-child { margin-bottom: 0; }
+.avatar { width: 22px; height: 22px; flex-shrink: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: #ffffff; }
+.avatar-0 { background: #3b5b7a; }
+.avatar-1 { background: #5b4a7a; }
+.avatar-2 { background: #7a4a5b; }
+.avatar-3 { background: #4a6b4f; }
+.avatar-4 { background: #7a5f3b; }
+.avatar-5 { background: #3b6b70; }
+.who { color: var(--vscode-descriptionForeground); }
+.who strong { color: var(--vscode-foreground); }
+.tag { padding: 0 7px; border: 1px solid var(--vscode-panel-border); border-radius: 999px; font-size: 0.85em; }
+.timeline { display: flex; flex-direction: column; }
+.event { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--vscode-panel-border); }
+.event .text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.event .text img { max-width: 100%; }
+.event .text pre { padding: 8px; overflow-x: auto; background: var(--vscode-textCodeBlock-background); }
+.event .text > div > :first-child { margin-top: 4px; }
+.event .text > div > :last-child { margin-bottom: 0; }
+.empty { color: var(--vscode-descriptionForeground); }
+.reply { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--vscode-panel-border); border-radius: 6px; }
+.reply label { font-weight: 600; }
+.reply .buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+textarea { min-height: 84px; resize: vertical; box-sizing: border-box; padding: 8px 10px; color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, var(--vscode-panel-border)); border-radius: 4px; font: inherit; }
+textarea:focus { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.status { border: 1px solid var(--vscode-panel-border); border-radius: 8px; overflow: hidden; }
+.status-row { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--vscode-panel-border); }
+.status-row:last-child { border-bottom: none; }
+.status-row > svg { flex-shrink: 0; margin-top: 2px; }
+.status-row .text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.status-row .sub { color: var(--vscode-descriptionForeground); }
+.checks { display: flex; flex-direction: column; gap: 2px; }
+.check { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 4px; background: var(--vscode-textCodeBlock-background); }
+.check .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.status-actions { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; background: var(--vscode-editorWidget-background); }
+.note { color: var(--vscode-descriptionForeground); font-size: 0.92em; }
+.facts { border-top: 1px solid var(--vscode-panel-border); }
+.fact { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--vscode-panel-border); }
+.fact .label { color: var(--vscode-descriptionForeground); }
+.fact .value { text-align: right; overflow-wrap: anywhere; }
+.label-chip { display: inline-block; margin: 0 0 2px 4px; padding: 0 8px; border-radius: 999px; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); font-size: 0.9em; }
+.icon-failure { color: var(--vscode-charts-red); }
+.icon-pending { color: var(--vscode-charts-yellow); }
+.icon-success { color: var(--vscode-charts-green); }
+.icon-neutral { color: var(--vscode-descriptionForeground); }
+button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 10px; border: none; border-radius: 4px; color: var(--vscode-foreground); background: transparent; font: inherit; cursor: pointer; }
+button:hover { background: var(--vscode-toolbar-hoverBackground); }
 button.primary { color: var(--vscode-button-foreground); background: var(--vscode-button-background); }
 button.primary:hover { background: var(--vscode-button-hoverBackground); }
+button.merge { height: 30px; color: #ffffff; background: #238636; font-weight: 600; }
+button.merge:hover { background: #2ea043; }
+button.outline { height: 30px; border: 1px solid var(--vscode-panel-border); }
+button.danger { color: var(--vscode-errorForeground); }
 button:disabled { opacity: 0.5; cursor: default; }
-.card { border: 1px solid var(--vscode-panel-border); border-radius: 4px; margin: 8px 0; }
-.card-header { padding: 6px 10px; background: var(--vscode-sideBarSectionHeader-background); color: var(--vscode-descriptionForeground); }
-.card-body { padding: 4px 12px; overflow-wrap: anywhere; }
-.card-body img { max-width: 100%; }
-.card-body pre { background: var(--vscode-textCodeBlock-background); padding: 8px; overflow-x: auto; }
-.checks { list-style: none; padding: 0; }
-.checks li { padding: 2px 0; }
-.check-success { color: var(--vscode-charts-green); }
-.check-failure { color: var(--vscode-charts-red); }
-.check-pending { color: var(--vscode-charts-yellow); }
-.check-neutral { color: var(--vscode-descriptionForeground); }
-textarea { width: 100%; min-height: 90px; box-sizing: border-box; font-family: inherit; color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, transparent); padding: 6px; }
-.empty { color: var(--vscode-descriptionForeground); }
+button svg { width: 14px; height: 14px; }
 `;
 
 const SCRIPT = `
@@ -99,8 +167,59 @@ ${content}
 </html>`;
 }
 
-function button(action: string, label: string, primary = false): string {
-  return `<button data-action="${action}"${primary ? ' class="primary"' : ''}>${escapeHtml(label)}</button>`;
+/** 16×16 の線のアイコン。currentColor で色を付ける */
+const ICONS = {
+  pullRequest:
+    '<circle cx="4" cy="3.5" r="1.5"/><circle cx="4" cy="12.5" r="1.5"/><circle cx="12" cy="12.5" r="1.5"/><path d="M4 5v6M12 11V7a2 2 0 0 0-2-2H7"/>',
+  issue: '<circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="1"/>',
+  refresh: '<path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3"/>',
+  external:
+    '<path d="M9 2.5h4.5V7M13.5 2.5 7 9M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"/>',
+  copy: '<rect x="5" y="5" width="8.5" height="8.5" rx="1.5"/><path d="M3 10.5V3.5A1 1 0 0 1 4 2.5h6.5"/>',
+  branch:
+    '<circle cx="4.5" cy="3.5" r="1.5"/><circle cx="4.5" cy="12.5" r="1.5"/><circle cx="11.5" cy="6" r="1.5"/><path d="M4.5 5v6M11.5 7.5c0 2.5-3 2.5-7 3.5"/>',
+  sparkle: '<path d="M8 1.5 9.4 6.6 14.5 8 9.4 9.4 8 14.5 6.6 9.4 1.5 8l5.1-1.4z"/>',
+  failure: '<circle cx="8" cy="8" r="6.5"/><path d="M5.5 5.5l5 5M10.5 5.5l-5 5"/>',
+  pending: '<circle cx="8" cy="8" r="6.5"/><path d="M8 4.5V8l2.5 1.5"/>',
+  success: '<circle cx="8" cy="8" r="6.5"/><path d="M5 8.2l2 2 4-4.2"/>',
+  neutral: '<circle cx="8" cy="8" r="6.5"/><path d="M5 8h6"/>',
+  file: '<path d="M3.5 1.5h6l3 3v10h-9z"/><path d="M9.5 1.5v3h3"/>',
+};
+
+function icon(name: keyof typeof ICONS, size = 14, className = ''): string {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"${
+    className === '' ? '' : ` class="${className}"`
+  }>${ICONS[name]}</svg>`;
+}
+
+function button(
+  action: string,
+  label: string,
+  options: { className?: string; icon?: keyof typeof ICONS } = {}
+): string {
+  const className = options.className ? ` class="${options.className}"` : '';
+  const prefix = options.icon ? icon(options.icon) : '';
+  return `<button data-action="${action}"${className}>${prefix}${escapeHtml(label)}</button>`;
+}
+
+/** 頭文字の丸の色の数。CSP でインラインの style を止めているので、色はクラスで付ける */
+const AVATAR_COLOR_COUNT = 6;
+
+/** 作成者の頭文字の丸。色は名前から決める */
+function avatar(author: string | undefined): string {
+  const name = author ?? 'ghost';
+  let hash = 0;
+  for (const char of name) {
+    hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  }
+  return `<span class="avatar avatar-${hash % AVATAR_COLOR_COUNT}" aria-hidden="true">${escapeHtml(
+    name.charAt(0).toUpperCase()
+  )}</span>`;
+}
+
+function when(t: Translate, iso: string, now: Date): string {
+  const text = formatRelativeTime(t, iso, now);
+  return text === '' ? '' : ' · ' + escapeHtml(text);
 }
 
 function stateLabel(t: Translate, detail: ItemDetail): string {
@@ -114,16 +233,13 @@ function stateLabel(t: Translate, detail: ItemDetail): string {
   }
 }
 
-function card(t: Translate, header: string, entry: DetailComment, now: Date): string {
-  const when = formatRelativeTime(t, entry.createdAt, now);
-  const author = escapeHtml(entry.author ?? 'ghost');
-  return `<div class="card"><div class="card-header"><strong>${author}</strong>${header}${
-    when === '' ? '' : ' · ' + escapeHtml(when)
-  }</div><div class="card-body">${
-    entry.bodyHtml.trim() === ''
-      ? `<p class="empty">${escapeHtml(t('No description provided.'))}</p>`
-      : entry.bodyHtml
-  }</div></div>`;
+function statePill(t: Translate, detail: ItemDetail): string {
+  const variant =
+    detail.state === 'OPEN' ? (detail.isDraft ? 'draft' : 'open') : detail.state.toLowerCase();
+  return `<span class="pill pill-${variant}">${icon(
+    detail.kind === 'issue' ? 'issue' : 'pullRequest',
+    12
+  )}${escapeHtml(stateLabel(t, detail))}</span>`;
 }
 
 function reviewStateText(t: Translate, state: string): string {
@@ -139,46 +255,207 @@ function reviewStateText(t: Translate, state: string): string {
   }
 }
 
-const CHECK_ICONS: Record<DetailCheck['state'], string> = {
-  success: '✓',
-  failure: '✗',
-  pending: '●',
-  neutral: '–',
-};
-
-function checksSection(t: Translate, checks: DetailCheck[]): string {
-  if (checks.length === 0) {
-    return '';
-  }
-  const items = checks
-    .map((check) => {
-      const name = escapeHtml(check.name);
-      const link = check.url ? `<a href="${escapeHtml(check.url)}">${name}</a>` : name;
-      return `<li><span class="check-${check.state}">${CHECK_ICONS[check.state]}</span> ${link}</li>`;
-    })
-    .join('');
-  return `<h2>${escapeHtml(t('Checks'))}</h2><ul class="checks">${items}</ul>`;
+function bodyCard(t: Translate, detail: ItemDetail, now: Date): string {
+  const body =
+    detail.bodyHtml.trim() === ''
+      ? `<p class="empty">${escapeHtml(t('No description provided.'))}</p>`
+      : detail.bodyHtml;
+  return `<div class="card"><div class="card-header">${avatar(detail.author)}<strong>${escapeHtml(
+    detail.author ?? 'ghost'
+  )}</strong><span>${when(t, detail.createdAt, now)}</span></div><div class="card-body">${body}</div></div>`;
 }
 
 function threadsSection(t: Translate, threads: DetailThread[], now: Date): string {
   if (threads.length === 0) {
     return '';
   }
-  const body = threads
+  const cards = threads
     .map((thread) => {
       const location = escapeHtml(
         thread.path + (thread.line === undefined ? '' : ':' + thread.line)
       );
       const outdated = thread.isOutdated
-        ? ' <span class="badge">' + escapeHtml(t('Outdated')) + '</span>'
+        ? ` <span class="tag">${escapeHtml(t('Outdated'))}</span>`
         : '';
-      return (
-        `<h3><code>${location}</code>${outdated}</h3>` +
-        thread.comments.map((c) => card(t, '', c, now)).join('')
-      );
+      const comments = thread.comments
+        .map(
+          (c) =>
+            `<div class="thread-comment">${avatar(c.author)}<div class="text"><div class="who"><strong>${escapeHtml(
+              c.author ?? 'ghost'
+            )}</strong>${when(t, c.createdAt, now)}</div>${c.bodyHtml}</div></div>`
+        )
+        .join('');
+      return `<div class="card"><div class="card-header">${icon('file', 13)}<code class="path">${location}</code>${outdated}</div>${comments}</div>`;
     })
     .join('');
-  return `<h2>${escapeHtml(t('Unresolved Review Comments'))}</h2>${body}`;
+  return `<section><h2>${escapeHtml(t('Unresolved Review Comments'))} <span class="count">${
+    threads.length
+  }</span></h2>${cards}</section>`;
+}
+
+type TimelineEntry =
+  { kind: 'comment'; entry: DetailComment } | { kind: 'review'; entry: DetailReview };
+
+function timelineSection(t: Translate, detail: ItemDetail, now: Date): string {
+  const entries: TimelineEntry[] = [
+    ...detail.reviews.map((entry): TimelineEntry => ({ kind: 'review', entry })),
+    ...detail.comments.map((entry): TimelineEntry => ({ kind: 'comment', entry })),
+  ].sort((a, b) => a.entry.createdAt.localeCompare(b.entry.createdAt));
+  const items = entries.length
+    ? entries
+        .map(({ kind, entry }) => {
+          const tag =
+            kind === 'review'
+              ? ` <span class="tag">${escapeHtml(reviewStateText(t, (entry as DetailReview).state))}</span>`
+              : '';
+          return `<div class="event">${avatar(entry.author)}<div class="text"><div class="who"><strong>${escapeHtml(
+            entry.author ?? 'ghost'
+          )}</strong>${tag}${when(t, entry.createdAt, now)}</div><div>${entry.bodyHtml}</div></div></div>`;
+        })
+        .join('')
+    : `<p class="empty">${escapeHtml(t('No comments yet.'))}</p>`;
+  return `<section><h2>${escapeHtml(t('Conversation'))}</h2><div class="timeline">${items}</div></section>`;
+}
+
+function statusRow(state: DetailCheck['state'], title: string, sub: string, extra = ''): string {
+  return `<div class="status-row">${icon(state, 16, 'icon-' + state)}<div class="text"><div><strong>${escapeHtml(
+    title
+  )}</strong>${sub === '' ? '' : `<div class="sub">${escapeHtml(sub)}</div>`}</div>${extra}</div></div>`;
+}
+
+function checksRow(t: Translate, checks: DetailCheck[]): string {
+  if (checks.length === 0) {
+    return statusRow('neutral', t('No checks'), '');
+  }
+  const failed = checks.filter((c) => c.state === 'failure');
+  const pending = checks.filter((c) => c.state === 'pending');
+  // 失敗と実行中のチェックだけを並べる。すべて通った時は数だけを出す
+  const shown = [...failed, ...pending];
+  const list = shown.length
+    ? `<div class="checks">${shown
+        .map((check) => {
+          const name = `<span class="name">${escapeHtml(check.name)}</span>`;
+          const link = check.url
+            ? `<a href="${escapeHtml(check.url)}">${escapeHtml(t('Details'))}</a>`
+            : '';
+          return `<div class="check">${icon(check.state, 12, 'icon-' + check.state)}${name}${link}</div>`;
+        })
+        .join('')}</div>`
+    : '';
+  if (failed.length > 0) {
+    return statusRow(
+      'failure',
+      t('CI failed'),
+      t('{0} of {1} checks failed', failed.length, checks.length),
+      list
+    );
+  }
+  if (pending.length > 0) {
+    return statusRow(
+      'pending',
+      t('CI running'),
+      t('{0} of {1} checks running', pending.length, checks.length),
+      list
+    );
+  }
+  return statusRow('success', t('All checks passed'), t('{0} checks', checks.length));
+}
+
+function reviewRow(t: Translate, detail: ItemDetail): string {
+  const unresolved = detail.unresolvedThreads.length;
+  const sub = unresolved > 0 ? t('{0} unresolved review comments', unresolved) : '';
+  switch (detail.reviewDecision) {
+    case 'APPROVED':
+      return statusRow('success', t('Approved'), sub);
+    case 'CHANGES_REQUESTED':
+      return statusRow('failure', t('Changes requested'), sub);
+    case 'REVIEW_REQUIRED':
+      return statusRow('pending', t('Review required'), sub);
+    default:
+      return statusRow('neutral', t('No review required'), sub);
+  }
+}
+
+function mergeRow(t: Translate, detail: ItemDetail): string {
+  const base = detail.baseRefName ?? '';
+  switch (detail.mergeable) {
+    case 'CONFLICTING':
+      return statusRow('failure', t('Conflicts'), t('Resolve the conflicts with {0}', base));
+    case 'MERGEABLE':
+      return statusRow('success', t('No conflicts'), t('Can be merged into {0}', base));
+    default:
+      return statusRow('neutral', t('Checking for conflicts'), '');
+  }
+}
+
+/** 右の列。PR はマージできるかの状態、その下に GitHub を変える操作と、ラベルなど */
+function railSection(t: Translate, detail: ItemDetail, actions: PanelActions): string {
+  const isPr = detail.kind === 'pullRequest';
+  const isOpen = detail.state === 'OPEN';
+  const rows: string[] = [];
+  if (isPr) {
+    rows.push(checksRow(t, detail.checks));
+    if (isOpen) {
+      rows.push(reviewRow(t, detail), mergeRow(t, detail));
+    }
+  }
+  const buttons: string[] = [];
+  if (actions.merge && isPr && isOpen && !detail.isDraft) {
+    buttons.push(button('merge', t('Merge...'), { className: 'merge' }));
+  }
+  if (actions.closeReopen && isOpen) {
+    buttons.push(
+      button('close', isPr ? t('Close Pull Request') : t('Close Issue'), {
+        className: 'outline danger',
+      })
+    );
+  }
+  if (actions.closeReopen && detail.state === 'CLOSED') {
+    buttons.push(
+      button('reopen', isPr ? t('Reopen Pull Request') : t('Reopen Issue'), {
+        className: 'outline',
+      })
+    );
+  }
+  if (actions.review && isPr && isOpen && detail.viewerDidAuthor) {
+    buttons.push(
+      `<span class="note">${escapeHtml(t('You cannot review your own pull request.'))}</span>`
+    );
+  }
+  const status =
+    rows.length + buttons.length === 0
+      ? ''
+      : `<div class="status">${rows.join('')}${
+          buttons.length ? `<div class="status-actions">${buttons.join('')}</div>` : ''
+        }</div>`;
+  const labels = detail.labels.length
+    ? detail.labels.map((label) => `<span class="label-chip">${escapeHtml(label)}</span>`).join('')
+    : escapeHtml(t('None'));
+  const facts = `<div class="facts"><div class="fact"><span class="label">${escapeHtml(
+    t('Labels')
+  )}</span><span class="value">${labels}</span></div><div class="fact"><span class="label">${escapeHtml(
+    t('Repository')
+  )}</span><span class="value">${escapeHtml(detail.repository)}</span></div></div>`;
+  return `<aside class="rail">${status}${facts}</aside>`;
+}
+
+function replySection(t: Translate, detail: ItemDetail, actions: PanelActions): string {
+  const isPr = detail.kind === 'pullRequest';
+  const canReview = actions.review && isPr && detail.state === 'OPEN' && !detail.viewerDidAuthor;
+  const buttons = [
+    ...(canReview
+      ? [button('requestChanges', t('Request Changes')), button('approve', t('Approve'))]
+      : []),
+    ...(actions.comment ? [button('comment', t('Comment'), { className: 'primary' })] : []),
+  ];
+  if (buttons.length === 0) {
+    return '';
+  }
+  return `<div class="reply"><label for="body">${escapeHtml(
+    actions.comment ? t('Add a Comment') : t('Review')
+  )}</label><textarea id="body" placeholder="${escapeHtml(
+    t('Leave a comment')
+  )}"></textarea><div class="buttons">${buttons.join('')}</div></div>`;
 }
 
 /** 詳細パネルの HTML。GitHub の本文は GitHub が整えた HTML をそのまま入れる */
@@ -192,86 +469,54 @@ export function renderDetailHtml(
   const isOpen = detail.state === 'OPEN';
 
   const toolbar = [
-    button('refresh', t('Refresh')),
-    button('openInBrowser', t('Open in Browser')),
-    button('copyUrl', t('Copy URL')),
+    button('refresh', t('Refresh'), { icon: 'refresh' }),
+    button('openInBrowser', t('Open in Browser'), { icon: 'external' }),
+    button('copyUrl', t('Copy URL'), { icon: 'copy' }),
   ];
   if (isPr && isOpen) {
-    toolbar.push(button('checkout', t('Check Out Pull Request')));
+    toolbar.push(button('checkout', t('Check Out Pull Request'), { icon: 'branch' }));
   }
-  toolbar.push(button('askAi', t('Ask AI')));
-  if (actions.merge && isPr && isOpen && !detail.isDraft) {
-    toolbar.push(button('merge', t('Merge...'), true));
-  }
-  if (actions.closeReopen && isOpen) {
-    toolbar.push(button('close', isPr ? t('Close Pull Request') : t('Close Issue')));
-  }
-  if (actions.closeReopen && detail.state === 'CLOSED') {
-    toolbar.push(button('reopen', isPr ? t('Reopen Pull Request') : t('Reopen Issue')));
-  }
+  toolbar.push(button('askAi', t('Ask AI'), { className: 'primary', icon: 'sparkle' }));
 
-  const meta: string[] = [
-    `<span class="badge state-${detail.state}">${escapeHtml(stateLabel(t, detail))}</span>`,
-    escapeHtml(detail.repository + '#' + detail.number),
+  const meta = [
+    statePill(t, detail),
+    `<span><strong>${escapeHtml(detail.author ?? 'ghost')}</strong></span>`,
   ];
-  if (detail.author) {
-    meta.push(escapeHtml(t('by {0}', detail.author)));
-  }
   if (isPr && detail.headRefName && detail.baseRefName) {
     meta.push(
-      `<code>${escapeHtml(detail.headRefName)}</code> → <code>${escapeHtml(detail.baseRefName)}</code>`
+      `<span><code class="branch">${escapeHtml(detail.headRefName)}</code> → <code class="branch">${escapeHtml(
+        detail.baseRefName
+      )}</code></span>`
     );
   }
-  if (detail.reviewDecision) {
-    meta.push(escapeHtml(reviewText(t, detail.reviewDecision)));
+  const created = formatRelativeTime(t, detail.createdAt, context.now);
+  if (created !== '') {
+    meta.push(`<span>${escapeHtml(created)}</span>`);
   }
-  if (detail.mergeable === 'CONFLICTING' && isOpen) {
-    meta.push(escapeHtml(t('Conflicts')));
-  }
-  const labels = detail.labels
-    .map((label) => `<span class="badge">${escapeHtml(label)}</span>`)
-    .join('');
 
-  const canReview = actions.review && isPr && isOpen && !detail.viewerDidAuthor;
-  const replyButtons = [
-    ...(actions.comment ? [button('comment', t('Comment'), true)] : []),
-    ...(canReview
-      ? [button('approve', t('Approve')), button('requestChanges', t('Request Changes'))]
-      : []),
-  ];
-  const reply =
-    replyButtons.length === 0
-      ? ''
-      : `<h2>${escapeHtml(actions.comment ? t('Add a Comment') : t('Review'))}</h2>
-<textarea id="body" placeholder="${escapeHtml(t('Leave a comment'))}"></textarea>
-<div class="toolbar">${replyButtons.join('')}</div>`;
-
-  const reviews = detail.reviews.length
-    ? `<h2>${escapeHtml(t('Reviews'))}</h2>` +
-      detail.reviews
-        .map((r) => card(t, ' · ' + escapeHtml(reviewStateText(t, r.state)), r, context.now))
-        .join('')
-    : '';
-  const comments = `<h2>${escapeHtml(t('Comments'))}</h2>${
-    detail.comments.length
-      ? detail.comments.map((c) => card(t, '', c, context.now)).join('')
-      : `<p class="empty">${escapeHtml(t('No comments yet.'))}</p>`
-  }`;
-
-  const content = `<h1>${escapeHtml(detail.title)} <span class="meta">#${detail.number}</span></h1>
-<div class="meta">${meta.join(' · ')}</div>
-<div>${labels}</div>
-<div class="toolbar">${toolbar.join('')}</div>
-${card(t, '', { author: detail.author, createdAt: detail.createdAt, bodyHtml: detail.bodyHtml }, context.now)}
-${isPr ? checksSection(t, detail.checks) : ''}
+  const content = `<header class="header">
+<div class="title-row"><h1>${escapeHtml(detail.title)} <span class="number">#${detail.number}</span></h1><div class="toolbar">${toolbar.join('')}</div></div>
+<div class="meta">${meta.join('')}</div>
+</header>
+<div class="layout">
+<main class="main">
+${bodyCard(t, detail, context.now)}
 ${isPr ? threadsSection(t, detail.unresolvedThreads, context.now) : ''}
-${reviews}
-${comments}
-${reply}`;
+${timelineSection(t, detail, context.now)}
+${replySection(t, detail, actions)}
+</main>
+${railSection(t, detail, actions)}
+</div>`;
   return page('#' + detail.number + ' ' + detail.title, content, context);
 }
 
 /** 読み込み中やエラーの時の HTML */
 export function renderMessageHtml(title: string, message: string, context: HtmlContext): string {
-  return page(title, `<h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p>`, context);
+  return page(
+    title,
+    `<header class="header"><h1>${escapeHtml(title)}</h1></header><div class="layout"><p>${escapeHtml(
+      message
+    )}</p></div>`,
+    context
+  );
 }
