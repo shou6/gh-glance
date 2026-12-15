@@ -3,20 +3,16 @@
 All notable changes to this extension are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
-
-- Lists show only the repositories open in the window by default. Switch to all repositories with the filter button in the sidebar title. Notifications still cover all repositories.
-- Pull requests (with review requests) and issues are shown in separate views.
-- Clicking an item shows its details in an editor tab. Commenting, reviewing, replying to and resolving review comments, editing labels, assignees, reviewers, the title and draft state, merging and closing from the panel can each be turned on in `ghGlance.detailPanel.*` (all off by default).
-- Ask AI: hand an issue or pull request to Claude Code, Copilot Chat or Claude, or copy the prompt. The prompt includes the description, unresolved review comments, reviews and failing CI checks. The AI tools to offer are set in `ghGlance.ai.*`.
-
-## [0.0.1]
+## [0.1.0]
 
 Initial release.
 
-- Lists of review requests, your pull requests, assigned pull requests, your issues and assigned issues, using GitHub CLI
+- Pull requests (review requests, your pull requests, assigned pull requests) and issues (your issues, assigned issues) in two sidebar views, using GitHub CLI
+- Lists show only the repositories open in the window by default. Switch to all repositories with the filter button in the sidebar title. Notifications cover all repositories
 - Review, CI and merge conflict status for pull requests
 - Notifications, status bar counts and view badge
 - Search across issues and pull requests
 - Open in browser, copy URL and check out pull requests
 - Multiple hosts, including GitHub Enterprise Server
+- Clicking an item shows its details in an editor tab. Commenting, reviewing, replying to and resolving review comments, editing labels, assignees, reviewers, the title and draft state, merging and closing from the panel can each be turned on in `ghGlance.detailPanel.*` (all off by default)
+- Ask AI: hand an issue or pull request to Claude Code, Copilot Chat or Claude, or copy the prompt. The prompt includes the description, unresolved review comments, reviews and failing CI checks. The AI tools to offer are set in `ghGlance.ai.*`
