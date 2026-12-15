@@ -41,8 +41,20 @@ suite('Extension', () => {
     );
   });
 
-  test('Hello World を実行しても例外にならない', async () => {
+  test('gh が無い、またはサインインしていなくても、更新は例外にならない', async () => {
     await vscode.extensions.getExtension(extensionId())?.activate();
-    await vscode.commands.executeCommand('ghGlance.helloWorld');
+    await vscode.commands.executeCommand('ghGlance.refresh');
+  });
+
+  test('一覧の行以外から呼ばれた、行に対するコマンドは何もしない', async () => {
+    await vscode.extensions.getExtension(extensionId())?.activate();
+    for (const command of [
+      'ghGlance.openInBrowser',
+      'ghGlance.copyUrl',
+      'ghGlance.checkoutPullRequest',
+    ]) {
+      await vscode.commands.executeCommand(command, undefined);
+      await vscode.commands.executeCommand(command, { kind: 'message' });
+    }
   });
 });

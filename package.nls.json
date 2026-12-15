@@ -1,4 +1,18 @@
 {
-  "description": "A Visual Studio Code extension.",
-  "command.helloWorld": "Hello World"
+  "description": "See the issues and pull requests you created, are assigned to, or are asked to review, with review and CI status, using GitHub CLI.",
+  "view.dashboard": "My Work",
+  "command.refresh": "Refresh",
+  "command.search": "Search Issues and Pull Requests",
+  "command.signIn": "Sign In with GitHub CLI",
+  "command.openInBrowser": "Open in Browser",
+  "command.copyUrl": "Copy URL",
+  "command.checkoutPullRequest": "Check Out Pull Request",
+  "config.hosts": "GitHub hosts to show, as signed in with `gh auth login`. Add your GitHub Enterprise Server host (for example `github.example.com`) to see it alongside github.com.",
+  "config.extraQualifiers": "GitHub search qualifiers added to every list and search, for example `org:my-company` or `-repo:owner/name`.",
+  "config.includeTeamReviewRequests": "Include review requests sent to your teams. When off, only requests to you are shown.",
+  "config.refreshInterval": "Minutes between automatic refreshes. `0` turns automatic refresh off.",
+  "config.maxItems": "Maximum number of items in each list (1-100).",
+  "config.notifications": "Show a notification when a review is requested, something is assigned to you, or CI, approval or change requests change on your pull requests.",
+  "config.statusBar": "Show the number of review requests and of your pull requests needing attention in the status bar.",
+  "config.ghPath": "Path to the GitHub CLI executable. Set this when `gh` is not on the PATH that VS Code sees."
 }

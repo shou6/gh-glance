@@ -23,10 +23,20 @@
     "vscode": "^1.140.0"
   },
   "categories": [
-    "Other"
+    "Other",
+    "Visualization"
   ],
-  "keywords": [],
-  "activationEvents": [],
+  "keywords": [
+    "github",
+    "gh",
+    "pull request",
+    "issue",
+    "review",
+    "dashboard"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "main": "./dist/extension.js",
   "l10n": "./l10n",
   "files": [
@@ -40,13 +50,171 @@
     "LICENSE"
   ],
   "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "ghGlance",
+          "title": "GH Glance",
+          "icon": "resources/activitybar.svg"
+        }
+      ]
+    },
+    "views": {
+      "ghGlance": [
+        {
+          "id": "ghGlance.dashboard",
+          "name": "%view.dashboard%",
+          "icon": "resources/activitybar.svg"
+        }
+      ]
+    },
     "commands": [
       {
-        "command": "ghGlance.helloWorld",
-        "title": "%command.helloWorld%",
-        "category": "GH Glance"
+        "command": "ghGlance.refresh",
+        "title": "%command.refresh%",
+        "category": "GH Glance",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "ghGlance.search",
+        "title": "%command.search%",
+        "category": "GH Glance",
+        "icon": "$(search)"
+      },
+      {
+        "command": "ghGlance.signIn",
+        "title": "%command.signIn%",
+        "category": "GH Glance",
+        "icon": "$(account)"
+      },
+      {
+        "command": "ghGlance.openInBrowser",
+        "title": "%command.openInBrowser%",
+        "category": "GH Glance",
+        "icon": "$(link-external)"
+      },
+      {
+        "command": "ghGlance.copyUrl",
+        "title": "%command.copyUrl%",
+        "category": "GH Glance",
+        "icon": "$(copy)"
+      },
+      {
+        "command": "ghGlance.checkoutPullRequest",
+        "title": "%command.checkoutPullRequest%",
+        "category": "GH Glance",
+        "icon": "$(git-branch)"
       }
-    ]
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "ghGlance.search",
+          "when": "view == ghGlance.dashboard",
+          "group": "navigation@1"
+        },
+        {
+          "command": "ghGlance.refresh",
+          "when": "view == ghGlance.dashboard",
+          "group": "navigation@2"
+        },
+        {
+          "command": "ghGlance.signIn",
+          "when": "view == ghGlance.dashboard",
+          "group": "1_account"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "ghGlance.openInBrowser",
+          "when": "view == ghGlance.dashboard && viewItem =~ /^(issue|pullRequest)$/",
+          "group": "inline@1"
+        },
+        {
+          "command": "ghGlance.openInBrowser",
+          "when": "view == ghGlance.dashboard && viewItem =~ /^(issue|pullRequest)$/",
+          "group": "1_open@1"
+        },
+        {
+          "command": "ghGlance.checkoutPullRequest",
+          "when": "view == ghGlance.dashboard && viewItem == pullRequest",
+          "group": "1_open@2"
+        },
+        {
+          "command": "ghGlance.copyUrl",
+          "when": "view == ghGlance.dashboard && viewItem =~ /^(issue|pullRequest)$/",
+          "group": "2_copy@1"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "ghGlance.openInBrowser",
+          "when": "false"
+        },
+        {
+          "command": "ghGlance.copyUrl",
+          "when": "false"
+        },
+        {
+          "command": "ghGlance.checkoutPullRequest",
+          "when": "false"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "GH Glance",
+      "properties": {
+        "ghGlance.hosts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "github.com"
+          ],
+          "markdownDescription": "%config.hosts%"
+        },
+        "ghGlance.extraQualifiers": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "%config.extraQualifiers%"
+        },
+        "ghGlance.includeTeamReviewRequests": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "%config.includeTeamReviewRequests%"
+        },
+        "ghGlance.refreshInterval": {
+          "type": "number",
+          "default": 5,
+          "minimum": 0,
+          "markdownDescription": "%config.refreshInterval%"
+        },
+        "ghGlance.maxItems": {
+          "type": "number",
+          "default": 30,
+          "minimum": 1,
+          "maximum": 100,
+          "markdownDescription": "%config.maxItems%"
+        },
+        "ghGlance.notifications.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "%config.notifications%"
+        },
+        "ghGlance.statusBar.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "%config.statusBar%"
+        },
+        "ghGlance.ghPath": {
+          "type": "string",
+          "default": "gh",
+          "scope": "machine",
+          "markdownDescription": "%config.ghPath%"
+        }
+      }
+    }
   },
   "scripts": {
     "vscode:prepublish": "npm run package",

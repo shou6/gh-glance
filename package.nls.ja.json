@@ -1,4 +1,18 @@
 {
-  "description": "Visual Studio Code の拡張機能。",
-  "command.helloWorld": "Hello World"
+  "description": "GitHub CLI を使い、自分が作成した・アサインされた・レビューを依頼された Issue と PR を、レビューと CI の状態つきで一覧する。",
+  "view.dashboard": "自分の作業",
+  "command.refresh": "最新の情報に更新",
+  "command.search": "Issue と PR を検索",
+  "command.signIn": "GitHub CLI でサインイン",
+  "command.openInBrowser": "ブラウザーで開く",
+  "command.copyUrl": "URL をコピー",
+  "command.checkoutPullRequest": "PR をチェックアウト",
+  "config.hosts": "表示する GitHub のホスト。`gh auth login` でサインインしたもの。GitHub Enterprise Server のホスト（例：`github.example.com`）を足すと、github.com と並べて表示する。",
+  "config.extraQualifiers": "すべての一覧と検索に足す GitHub の検索条件。例：`org:my-company`、`-repo:owner/name`。",
+  "config.includeTeamReviewRequests": "チームへのレビュー依頼も含める。オフにすると、自分宛ての依頼だけを表示する。",
+  "config.refreshInterval": "自動で更新する間隔（分）。`0` で自動更新をしない。",
+  "config.maxItems": "一覧ごとに表示する最大件数（1〜100）。",
+  "config.notifications": "レビューを依頼された時、アサインされた時、自分の PR の CI・承認・変更の要求が変わった時に通知する。",
+  "config.statusBar": "レビュー依頼の数と、対応が要る自分の PR の数をステータスバーに表示する。",
+  "config.ghPath": "GitHub CLI の実行ファイルのパス。VS Code から見える PATH に `gh` が無い時に設定する。"
 }

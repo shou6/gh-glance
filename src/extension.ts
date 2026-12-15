@@ -1,14 +1,28 @@
 import * as vscode from 'vscode';
-import { helloMessage } from './hello';
+import { registerCommands } from './dashboard/commands';
+import { DashboardController } from './dashboard/controller';
+import { DashboardNode, DashboardProvider } from './view/dashboardProvider';
 
 /** エントリポイント。登録だけを行い、ロジックは各モジュールに置く */
 export function activate(context: vscode.ExtensionContext): void {
+  const provider = new DashboardProvider();
+  const treeView = vscode.window.createTreeView<DashboardNode>('ghGlance.dashboard', {
+    treeDataProvider: provider,
+    showCollapseAll: true,
+  });
+  const controller = new DashboardController(provider, treeView);
   context.subscriptions.push(
-    vscode.commands.registerCommand('ghGlance.helloWorld', () => {
-      const folderName = vscode.workspace.workspaceFolders?.[0]?.name;
-      void vscode.window.showInformationMessage(helloMessage(vscode.l10n.t, folderName));
+    provider,
+    treeView,
+    controller,
+    ...registerCommands(controller),
+    vscode.workspace.onDidChangeConfiguration((event) => {
+      if (event.affectsConfiguration('ghGlance')) {
+        controller.reloadConfig();
+      }
     })
   );
+  controller.start();
 }
 
 export function deactivate(): void {}

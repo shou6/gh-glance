@@ -6,3 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [0.0.1]
 
 Initial release.
+
+- Lists of review requests, your pull requests, assigned pull requests, your issues and assigned issues, using GitHub CLI
+- Review, CI and merge conflict status for pull requests
+- Notifications, status bar counts and view badge
+- Search across issues and pull requests
+- Open in browser, copy URL and check out pull requests
+- Multiple hosts, including GitHub Enterprise Server

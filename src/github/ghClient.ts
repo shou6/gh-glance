@@ -1,0 +1,97 @@
+import type { CategoryResult, DashboardOptions, SearchResult } from './model';
+import { parseDashboardResponse, parseGraphQLBody, parseSearchResults } from './parse';
+import { GraphQLRequest, buildDashboardRequest, buildSearchRequest } from './queries';
+
+/** 外部コマンドを動かす関数。本番は child_process、テストはフェイクを渡す */
+export type CommandRunner = (
+  file: string,
+  args: string[]
+) => Promise<{ stdout: string; stderr: string; code: number }>;
+
+/** gh が失敗した理由。画面に出す案内を分けるために使う */
+export type GhFailure = 'notInstalled' | 'notAuthenticated' | 'rateLimited' | 'other';
+
+export class GhError extends Error {
+  constructor(
+    readonly reason: GhFailure,
+    message: string
+  ) {
+    super(message);
+    this.name = 'GhError';
+  }
+}
+
+/** gh のエラー出力から理由を判定する */
+export function classifyGhFailure(stderr: string): GhFailure {
+  if (/gh auth login|not logged in|authentication|bad credentials|HTTP 401/i.test(stderr)) {
+    return 'notAuthenticated';
+  }
+  if (/rate limit/i.test(stderr)) {
+    return 'rateLimited';
+  }
+  return 'other';
+}
+
+/** gh コマンドの呼び出し。gh の認証をそのまま使うので、トークンを扱わない */
+export class GhClient {
+  constructor(
+    private readonly run: CommandRunner,
+    private readonly ghPath: string = 'gh'
+  ) {}
+
+  /** 5 つの一覧を取る */
+  async fetchDashboard(
+    host: string,
+    options: DashboardOptions
+  ): Promise<{ categories: CategoryResult[]; warnings: string[] }> {
+    return parseDashboardResponse(await this.graphql(host, buildDashboardRequest(options)));
+  }
+
+  /** PR と Issue をまたいでキーワードで探す */
+  async search(
+    host: string,
+    keyword: string,
+    extraQualifiers: string,
+    maxItems: number
+  ): Promise<SearchResult> {
+    const body = await this.graphql(host, buildSearchRequest(keyword, extraQualifiers, maxItems));
+    return parseSearchResults(parseGraphQLBody(body).data.c0);
+  }
+
+  private async graphql(host: string, request: GraphQLRequest): Promise<string> {
+    const args = ['api', 'graphql', '--hostname', host, '-f', 'query=' + request.query];
+    for (const [name, value] of Object.entries(request.variables)) {
+      // -F は数値を数値として送る。-f は常に文字列として送るので、検索語が型変換されない
+      args.push(typeof value === 'number' ? '-F' : '-f', name + '=' + String(value));
+    }
+    let result: { stdout: string; stderr: string; code: number };
+    try {
+      result = await this.run(this.ghPath, args);
+    } catch (err) {
+      if (isErrno(err) && err.code === 'ENOENT') {
+        throw new GhError('notInstalled', 'GitHub CLI (gh) was not found.');
+      }
+      throw new GhError('other', err instanceof Error ? err.message : String(err));
+    }
+    // GraphQL のエラーがあると gh は 0 以外で終わるが、読めた分のデータは出力に含まれる
+    if (result.code !== 0 && !hasData(result.stdout)) {
+      const message =
+        result.stderr.trim() || result.stdout.trim() || 'gh exited with code ' + result.code;
+      throw new GhError(classifyGhFailure(message), message);
+    }
+    return result.stdout;
+  }
+}
+
+function hasData(stdout: string): boolean {
+  try {
+    const json: unknown = JSON.parse(stdout);
+    return typeof json === 'object' && json !== null && 'data' in json && json.data !== null;
+  } catch {
+    return false;
+  }
+}
+
+function isErrno(err: unknown): err is NodeJS.ErrnoException {
+  return err instanceof Error && 'code' in err;
+}
