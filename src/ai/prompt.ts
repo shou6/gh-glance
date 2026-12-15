@@ -117,14 +117,15 @@ function actionLines(t: Translate, input: PromptInput): string[] {
       repoAccess
         ? t(
             'Read the diff with `gh pr diff {0}` and point out bugs, risks and possible improvements. Do not change any code.',
-            item.number
+            item.url
           )
         : t('Help me review it. Ask me for the diff or any files you need to see.'),
     ];
   }
   const lines: string[] = [];
   if (repoAccess) {
-    lines.push(t('First switch to its branch with `gh pr checkout {0}`.', item.number));
+    // 番号だけだと gh の既定のリポジトリで探すので、remote が複数ある時に別の PR を指すことがある。URL で渡す
+    lines.push(t('First switch to its branch with `gh pr checkout {0}`.', item.url));
   }
   const failed = context?.failedChecks ?? [];
   if (failed.length > 0) {
@@ -133,7 +134,7 @@ function actionLines(t: Translate, input: PromptInput): string[] {
         ? t(
             'Failing CI checks: {0}. Read the logs with `gh pr checks {1}` and fix them.',
             failed.join(', '),
-            item.number
+            item.url
           )
         : t('Failing CI checks: {0}.', failed.join(', '))
     );

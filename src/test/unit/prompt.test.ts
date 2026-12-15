@@ -76,12 +76,12 @@ suite('buildPrompt', () => {
     });
     assert.ok(prompt.startsWith('Update this pull request so that it can be merged.\n'));
     assert.ok(prompt.includes('Branch: feat/search → main'));
-    assert.ok(prompt.includes('First switch to its branch with `gh pr checkout 12`.'));
+    assert.ok(prompt.includes('First switch to its branch with `gh pr checkout https://github.com/acme/web/pull/12`.'));
     assert.ok(prompt.includes('Unresolved review comments:\n- src/a.ts:10 (@bob): Handle null'));
     assert.ok(prompt.includes('Reviews:\n- @bob (changes requested): Needs tests'));
     assert.ok(
       prompt.includes(
-        'Failing CI checks: unit, e2e. Read the logs with `gh pr checks 12` and fix them.'
+        'Failing CI checks: unit, e2e. Read the logs with `gh pr checks https://github.com/acme/web/pull/12` and fix them.'
       )
     );
     assert.ok(prompt.includes('The branch conflicts with main. Resolve the conflicts.'));
@@ -98,7 +98,7 @@ suite('buildPrompt', () => {
     assert.ok(prompt.startsWith('Review this pull request.\n'));
     assert.ok(
       prompt.includes(
-        'Read the diff with `gh pr diff 12` and point out bugs, risks and possible improvements. Do not change any code.'
+        'Read the diff with `gh pr diff https://github.com/acme/web/pull/12` and point out bugs, risks and possible improvements. Do not change any code.'
       )
     );
   });
