@@ -1,12 +1,13 @@
-// 拡張機能の仮アイコン（resources/icon.png）を生成する。
+// 拡張機能のアイコン（resources/icon.png）を生成する。
 // 使い方: npm run icon
 //
 // Marketplace のアイコンは 128px 以上の PNG でなければならない（SVG は受け付けられない）。
 // 画像ライブラリに依存せず、Node 標準の zlib だけで PNG を書き出す。
-// 図案は角丸の四角を 2 つ重ねただけの仮のもの。公開前に本来のアイコンへ差し替えるか、
-// 下の色と colorAt() を書き換えて作り直す。描画の部品（符号付き距離の図形、三角形、影、
-// グラデーション用の mix、層の重ね合わせ）はそのまま使える。
-// VS Code のロゴはブランドガイドラインで拡張機能のアイコンへの使用が禁じられているので使わない。
+//
+// 図案: 濃紺の角丸の背景に、ブランチ（縦の線と両端の丸）と、チェックの入った緑の虫眼鏡。
+// 「ブランチや PR の状態をひと目で確かめる」という拡張機能の役割を表す。
+// アクティビティバーのアイコン（resources/activitybar.svg）と同じ図案にしている。
+// VS Code と GitHub のロゴはブランドガイドラインで拡張機能のアイコンへの使用が禁じられているので使わない。
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
@@ -17,8 +18,11 @@ const SS = 4;
 /** 図形の座標は 1024 x 1024 の下書きの値で書き、SIZE に縮める */
 const UNIT = SIZE / 1024;
 
-const BACKGROUND = [0x1f, 0x29, 0x37];
-const FOREGROUND = [0x60, 0xa5, 0xfa];
+const BACKGROUND_TOP = [45, 58, 78];
+const BACKGROUND_BOTTOM = [22, 30, 42];
+const BRANCH = [235, 240, 246];
+const LENS = [63, 185, 80];
+const CHECK = [235, 240, 246];
 
 /** 角丸の四角までの符号付き距離（内側が負）。座標は下書きの単位 */
 function roundedRectDistance(x, y, [left, top, right, bottom], radius) {
@@ -34,19 +38,12 @@ function circleDistance(x, y, cx, cy, radius) {
   return Math.hypot(x - cx, y - cy) - radius;
 }
 
-/** 三角形（頂点は時計回り・反時計回りのどちらでもよい）の内側か */
-function inTriangle(x, y, [a, b, c]) {
-  const side = (p, q) => (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]);
-  const d1 = side(a, b);
-  const d2 = side(b, c);
-  const d3 = side(c, a);
-  return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
-}
-
-/** 影。形の縁を中心に blur の幅でぼかす（ガウスぼかしの近似） */
-function shadowAlpha(distance, blur, opacity) {
-  const t = Math.min(Math.max(0.5 - distance / (2 * blur), 0), 1);
-  return opacity * t * t * (3 - 2 * t);
+/** 両端が丸い太線（線分 a-b から halfWidth まで）の符号付き距離 */
+function segmentDistance(x, y, [ax, ay], [bx, by], halfWidth) {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const t = Math.min(Math.max(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy), 0), 1);
+  return Math.hypot(x - (ax + dx * t), y - (ay + dy * t)) - halfWidth;
 }
 
 function mix(from, to, t) {
@@ -68,15 +65,37 @@ function colorAt(x, y) {
     alpha = outAlpha;
   };
 
-  // 背景
-  if (roundedRectDistance(x, y, [0, 0, 1024, 1024], 224) > 0) {
+  // 背景（縦のグラデーション）
+  if (roundedRectDistance(x, y, [0, 0, 1024, 1024], 190) > 0) {
     return [0, 0, 0, 0];
   }
-  paint(BACKGROUND);
+  const background = mix(BACKGROUND_TOP, BACKGROUND_BOTTOM, y / 1024);
+  paint(background);
 
-  // 中央の四角
-  if (roundedRectDistance(x, y, [256, 256, 768, 768], 96) <= 0) {
-    paint(FOREGROUND);
+  // ブランチ: 縦の線と、両端の輪（輪の内側は背景の色で抜く）
+  if (segmentDistance(x, y, [300, 260], [300, 760], 35) <= 0) {
+    paint(BRANCH);
+  }
+  for (const cy of [250, 770]) {
+    if (circleDistance(x, y, 300, cy, 95) <= 0) {
+      paint(circleDistance(x, y, 300, cy, 45) <= 0 ? background : BRANCH);
+    }
+  }
+
+  // 虫眼鏡: 輪と柄
+  if (circleDistance(x, y, 640, 600, 200) <= 0) {
+    paint(circleDistance(x, y, 640, 600, 140) <= 0 ? background : LENS);
+  }
+  if (segmentDistance(x, y, [780, 740], [890, 850], 45) <= 0) {
+    paint(LENS);
+  }
+
+  // 虫眼鏡の中のチェック
+  if (
+    segmentDistance(x, y, [565, 600], [620, 660], 27.5) <= 0 ||
+    segmentDistance(x, y, [620, 660], [725, 540], 27.5) <= 0
+  ) {
+    paint(CHECK);
   }
 
   return [...color, alpha];
