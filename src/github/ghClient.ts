@@ -1,4 +1,5 @@
 import { ItemContext, buildItemContextRequest, parseItemContext } from './itemContext';
+import type { ItemDetail } from './itemDetail';
 import type { CategoryResult, DashboardOptions, SearchResult } from './model';
 import { parseDashboardResponse, parseGraphQLBody, parseSearchResults } from './parse';
 import { GraphQLRequest, buildDashboardRequest, buildSearchRequest } from './queries';
@@ -62,6 +63,16 @@ export class GhClient {
   /** Issue または PR 1 件の本文、未解決のレビューコメント、失敗した CI などを取る */
   async fetchItemContext(host: string, url: string): Promise<ItemContext> {
     return parseItemContext(await this.graphql(host, buildItemContextRequest(url)));
+  }
+
+  /** 詳細パネルに出す Issue または PR 1 件 */
+  async fetchItemDetail(_host: string, _url: string): Promise<ItemDetail> {
+    throw new Error('not implemented');
+  }
+
+  /** コメントやマージなど、GitHub を変える gh コマンドを動かす */
+  async runAction(_args: string[]): Promise<void> {
+    throw new Error('not implemented');
   }
 
   private async graphql(host: string, request: GraphQLRequest): Promise<string> {

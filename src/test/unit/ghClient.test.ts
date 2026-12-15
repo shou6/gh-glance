@@ -152,3 +152,56 @@ suite('GhClient.fetchItemContext', () => {
     assert.strictEqual(args[args.indexOf('url=https://github.com/acme/web/issues/5') - 1], '-f');
   });
 });
+
+suite('GhClient.fetchItemDetail', () => {
+  test('URL を変数で渡して詳細を取る', async () => {
+    const stdout = JSON.stringify({
+      data: {
+        resource: {
+          __typename: 'Issue',
+          number: 5,
+          title: 'Crash',
+          url: 'https://github.com/acme/web/issues/5',
+          state: 'OPEN',
+          repository: { nameWithOwner: 'acme/web' },
+        },
+      },
+    });
+    const { run, calls } = fakeRunner({ stdout });
+    const detail = await new GhClient(run).fetchItemDetail(
+      'github.com',
+      'https://github.com/acme/web/issues/5'
+    );
+    assert.strictEqual(detail.title, 'Crash');
+    assert.ok(calls[0].args.includes('url=https://github.com/acme/web/issues/5'));
+  });
+});
+
+suite('GhClient.runAction', () => {
+  test('gh に引数をそのまま渡す', async () => {
+    const { run, calls } = fakeRunner({});
+    await new GhClient(run, 'C:/gh/gh.exe').runAction(['pr', 'merge', 'u', '--merge']);
+    assert.deepStrictEqual(calls, [
+      { file: 'C:/gh/gh.exe', args: ['pr', 'merge', 'u', '--merge'] },
+    ]);
+  });
+
+  test('失敗した時は gh のエラー出力を GhError にする', async () => {
+    const { run } = fakeRunner({ code: 1, stderr: 'Pull request is not mergeable' });
+    await assert.rejects(
+      new GhClient(run).runAction(['pr', 'merge', 'u', '--merge']),
+      (err: unknown) => err instanceof GhError && /not mergeable/.test(err.message)
+    );
+  });
+
+  test('gh が無い時は notInstalled にする', async () => {
+    const error: NodeJS.ErrnoException = Object.assign(new Error('spawn gh ENOENT'), {
+      code: 'ENOENT',
+    });
+    const { run } = fakeRunner({ error });
+    await assert.rejects(
+      new GhClient(run).runAction(['pr', 'close', 'u']),
+      (err: unknown) => err instanceof GhError && err.reason === 'notInstalled'
+    );
+  });
+});
