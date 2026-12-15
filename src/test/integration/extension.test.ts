@@ -52,6 +52,7 @@ suite('Extension', () => {
       'ghGlance.openInBrowser',
       'ghGlance.copyUrl',
       'ghGlance.checkoutPullRequest',
+      'ghGlance.askAi',
     ]) {
       await vscode.commands.executeCommand(command, undefined);
       await vscode.commands.executeCommand(command, { kind: 'message' });

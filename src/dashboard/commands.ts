@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { askAi } from '../ai/handoff';
 import { GhError } from '../github/ghClient';
 import type { WorkItem } from '../github/model';
 import type { DashboardNode } from '../view/dashboardProvider';
@@ -86,6 +87,8 @@ export function registerCommands(controller: DashboardController): vscode.Dispos
     }),
 
     vscode.commands.registerCommand('ghGlance.search', () => search(controller)),
+
+    vscode.commands.registerCommand('ghGlance.askAi', (arg: unknown) => askAi(controller, arg)),
   ];
 }
 

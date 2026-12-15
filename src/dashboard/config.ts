@@ -1,4 +1,14 @@
 import * as vscode from 'vscode';
+import {
+  AgentId,
+  ClaudeChatTarget,
+  ClaudeCodeLaunch,
+  normalizeAgents,
+  normalizeClaudeChatTarget,
+  normalizeClaudeCodeLaunch,
+  normalizeCopilotMode,
+  normalizeDefaultAgent,
+} from '../ai/agents';
 import type { DashboardOptions } from '../github/model';
 import { normalizeHosts, normalizeMaxItems, normalizeRefreshMinutes } from '../settings';
 
@@ -23,5 +33,34 @@ export function readConfig(): Config {
     includeTeamReviewRequests: config.get<boolean>('includeTeamReviewRequests', true),
     notifications: config.get<boolean>('notifications.enabled', true),
     statusBar: config.get<boolean>('statusBar.enabled', true),
+  };
+}
+
+/** ghGlance.ai.* の設定 */
+export interface AiConfig {
+  agents: AgentId[];
+  /** undefined の時は毎回選ぶ */
+  defaultAgent: AgentId | undefined;
+  claudeCodeLaunch: ClaudeCodeLaunch;
+  claudeCodeCommand: string;
+  copilotMode: string;
+  claudeChatTarget: ClaudeChatTarget;
+  instructions: string;
+  includeDetails: boolean;
+}
+
+export function readAiConfig(): AiConfig {
+  const config = vscode.workspace.getConfiguration('ghGlance.ai');
+  const agents = normalizeAgents(config.get<unknown>('agents'));
+  const command = config.get<string>('claudeCode.command', 'claude').trim();
+  return {
+    agents,
+    defaultAgent: normalizeDefaultAgent(config.get<unknown>('defaultAgent'), agents),
+    claudeCodeLaunch: normalizeClaudeCodeLaunch(config.get<unknown>('claudeCode.launch')),
+    claudeCodeCommand: command === '' ? 'claude' : command,
+    copilotMode: normalizeCopilotMode(config.get<unknown>('copilotChat.mode')),
+    claudeChatTarget: normalizeClaudeChatTarget(config.get<unknown>('claudeChat.target')),
+    instructions: config.get<string>('instructions', ''),
+    includeDetails: config.get<boolean>('includeDetails', true),
   };
 }

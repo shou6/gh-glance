@@ -3,6 +3,10 @@
 All notable changes to this extension are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+- Ask AI: hand an issue or pull request to Claude Code, Copilot Chat or Claude, or copy the prompt. The prompt includes the description, unresolved review comments, reviews and failing CI checks. The AI tools to offer are set in `ghGlance.ai.*`.
+
 ## [0.0.1]
 
 Initial release.

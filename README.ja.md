@@ -20,6 +20,13 @@
 - キーワードと GitHub の検索条件で、リポジトリをまたいで Issue と PR を**検索**する
 - 各行から、ブラウザーで開く、URL をコピー、`gh pr checkout` で PR をチェックアウト、ができる
 - github.com と GitHub Enterprise Server を**並べて表示**できる
+- Issue や PR を **AI に頼む**。本文、未解決のレビューコメント、レビュー、失敗している CI からプロンプトを作って AI ツールに渡す。Issue は修正、自分の PR は更新、レビュー依頼の PR はレビューとして頼む
+  - **Claude Code**：Claude Code の拡張機能で新しい会話を開き、プロンプトを入れておく。端末で Claude Code の CLI を起動することもできる
+  - **Copilot Chat**：Copilot Chat をエージェントモード（または設定したモード）で開き、プロンプトを入れておく
+  - **Claude**：claude.ai か Claude のデスクトップアプリを開き、プロンプトを入れておく。入らなかった時のためにコピーもする
+  - **プロンプトをコピー**：好きな AI ツールに貼り付けられるようコピーする
+
+  Claude Code と Copilot Chat はウィンドウで開いているリポジトリで作業するので、先にその Issue や PR のリポジトリのフォルダーが開いているかを確かめる。プロンプトでは、承認するまで commit や push をしないよう頼む
 
 ## 使い方
 
@@ -27,19 +34,28 @@
 2. アクティビティバーの **GH Glance** を開く
 3. 行をクリックするとブラウザーで開く。右クリックでほかの操作を選べる
 4. ビューの上部の検索アイコンで、Issue と PR をまたいで検索する
+5. 行のきらめきアイコンで、その Issue や PR を AI に頼む
 
 ## 設定
 
-| 設定 | 既定値 | 説明 |
-| --- | --- | --- |
-| `ghGlance.hosts` | `["github.com"]` | 表示するホスト。`gh auth login` でサインインしたもの |
-| `ghGlance.extraQualifiers` | `""` | すべての一覧に足す検索条件。例：`org:my-company` |
-| `ghGlance.includeTeamReviewRequests` | `true` | チームへのレビュー依頼も含める |
-| `ghGlance.refreshInterval` | `5` | 自動で更新する間隔（分）。`0` で自動更新しない |
-| `ghGlance.maxItems` | `30` | 一覧ごとの最大件数（1〜100） |
-| `ghGlance.notifications.enabled` | `true` | 変化を通知する |
-| `ghGlance.statusBar.enabled` | `true` | ステータスバーに件数を表示する |
-| `ghGlance.ghPath` | `gh` | VS Code から見える PATH に `gh` が無い時の、`gh` のパス |
+| 設定                                 | 既定値           | 説明                                                                                           |
+| ------------------------------------ | ---------------- | ---------------------------------------------------------------------------------------------- |
+| `ghGlance.hosts`                     | `["github.com"]` | 表示するホスト。`gh auth login` でサインインしたもの                                           |
+| `ghGlance.extraQualifiers`           | `""`             | すべての一覧に足す検索条件。例：`org:my-company`                                               |
+| `ghGlance.includeTeamReviewRequests` | `true`           | チームへのレビュー依頼も含める                                                                 |
+| `ghGlance.refreshInterval`           | `5`              | 自動で更新する間隔（分）。`0` で自動更新しない                                                 |
+| `ghGlance.maxItems`                  | `30`             | 一覧ごとの最大件数（1〜100）                                                                   |
+| `ghGlance.notifications.enabled`     | `true`           | 変化を通知する                                                                                 |
+| `ghGlance.statusBar.enabled`         | `true`           | ステータスバーに件数を表示する                                                                 |
+| `ghGlance.ghPath`                    | `gh`             | VS Code から見える PATH に `gh` が無い時の、`gh` のパス                                        |
+| `ghGlance.ai.agents`                 | すべて           | **AI に頼む** で選べる AI ツールと順番：`claudeCode`、`copilotChat`、`claudeChat`、`clipboard` |
+| `ghGlance.ai.defaultAgent`           | `ask`            | **AI に頼む** でいつも使う AI ツール。`ask` の時は毎回選ぶ                                     |
+| `ghGlance.ai.includeDetails`         | `true`           | 本文、レビューコメント、レビュー、失敗している CI をプロンプトに入れる                         |
+| `ghGlance.ai.instructions`           | `""`             | すべてのプロンプトに足す指示                                                                   |
+| `ghGlance.ai.claudeCode.launch`      | `extension`      | Claude Code を拡張機能（`extension`）と端末（`terminal`）のどちらで開くか                      |
+| `ghGlance.ai.claudeCode.command`     | `claude`         | 端末で使う Claude Code の CLI のパス                                                           |
+| `ghGlance.ai.copilotChat.mode`       | `agent`          | 開く Copilot Chat のモード                                                                     |
+| `ghGlance.ai.claudeChat.target`      | `web`            | Claude を Web（`web`）とデスクトップアプリ（`desktop`）のどちらで開くか                        |
 
 ## 動作環境
 

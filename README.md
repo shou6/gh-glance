@@ -20,6 +20,13 @@ See at a glance the issues and pull requests that need you, with review and CI s
 - **Search** issues and pull requests across repositories with keywords and GitHub search qualifiers.
 - **Actions** on each item: open in browser, copy URL, and check out a pull request with `gh pr checkout`.
 - **Multiple hosts**: show github.com and your GitHub Enterprise Server side by side.
+- **Ask AI**: hand an issue or pull request to an AI tool with a prompt built from its description, unresolved review comments, reviews and failing CI checks. Issues are sent as a fix request, your pull requests as an update request, and review requests as a review request.
+  - **Claude Code**: opens a new conversation in the Claude Code extension with the prompt filled in, or starts the Claude Code CLI in a terminal.
+  - **Copilot Chat**: opens Copilot Chat in agent mode (or the mode you set) with the prompt filled in.
+  - **Claude**: opens claude.ai or the Claude desktop app with the prompt filled in, and also copies the prompt in case it is not filled in.
+  - **Copy Prompt**: copies the prompt to paste into any AI tool.
+
+  Claude Code and Copilot Chat work on the repository open in the window, so GH Glance checks that the folder of the item's repository is open first. The prompt asks the AI not to commit or push until you approve.
 
 ## Usage
 
@@ -27,19 +34,28 @@ See at a glance the issues and pull requests that need you, with review and CI s
 2. Open the **GH Glance** view in the Activity Bar.
 3. Click an item to open it in the browser. Right-click for more actions.
 4. Use the search icon in the view title to search across issues and pull requests.
+5. Click the sparkle icon on an item to ask an AI tool about it.
 
 ## Settings
 
-| Setting | Default | Description |
-| --- | --- | --- |
-| `ghGlance.hosts` | `["github.com"]` | Hosts to show, as signed in with `gh auth login` |
-| `ghGlance.extraQualifiers` | `""` | Search qualifiers added to every list, for example `org:my-company` |
-| `ghGlance.includeTeamReviewRequests` | `true` | Include review requests sent to your teams |
-| `ghGlance.refreshInterval` | `5` | Minutes between automatic refreshes. `0` turns it off |
-| `ghGlance.maxItems` | `30` | Maximum items in each list (1-100) |
-| `ghGlance.notifications.enabled` | `true` | Show notifications on changes |
-| `ghGlance.statusBar.enabled` | `true` | Show counts in the status bar |
-| `ghGlance.ghPath` | `gh` | Path to `gh` when it is not on the PATH that VS Code sees |
+| Setting                              | Default          | Description                                                                                      |
+| ------------------------------------ | ---------------- | ------------------------------------------------------------------------------------------------ |
+| `ghGlance.hosts`                     | `["github.com"]` | Hosts to show, as signed in with `gh auth login`                                                 |
+| `ghGlance.extraQualifiers`           | `""`             | Search qualifiers added to every list, for example `org:my-company`                              |
+| `ghGlance.includeTeamReviewRequests` | `true`           | Include review requests sent to your teams                                                       |
+| `ghGlance.refreshInterval`           | `5`              | Minutes between automatic refreshes. `0` turns it off                                            |
+| `ghGlance.maxItems`                  | `30`             | Maximum items in each list (1-100)                                                               |
+| `ghGlance.notifications.enabled`     | `true`           | Show notifications on changes                                                                    |
+| `ghGlance.statusBar.enabled`         | `true`           | Show counts in the status bar                                                                    |
+| `ghGlance.ghPath`                    | `gh`             | Path to `gh` when it is not on the PATH that VS Code sees                                        |
+| `ghGlance.ai.agents`                 | all              | AI tools offered by **Ask AI**, in order: `claudeCode`, `copilotChat`, `claudeChat`, `clipboard` |
+| `ghGlance.ai.defaultAgent`           | `ask`            | AI tool that **Ask AI** always uses. `ask` lets you choose each time                             |
+| `ghGlance.ai.includeDetails`         | `true`           | Add the description, review comments, reviews and failing CI checks to the prompt                |
+| `ghGlance.ai.instructions`           | `""`             | Instructions added to every prompt                                                               |
+| `ghGlance.ai.claudeCode.launch`      | `extension`      | Start Claude Code in the `extension` or in a `terminal`                                          |
+| `ghGlance.ai.claudeCode.command`     | `claude`         | Path to the Claude Code CLI for the terminal                                                     |
+| `ghGlance.ai.copilotChat.mode`       | `agent`          | Copilot Chat mode to open                                                                        |
+| `ghGlance.ai.claudeChat.target`      | `web`            | Open Claude on the `web` or in the `desktop` app                                                 |
 
 ## Requirements
 

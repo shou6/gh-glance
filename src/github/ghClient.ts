@@ -1,3 +1,4 @@
+import { ItemContext, buildItemContextRequest, parseItemContext } from './itemContext';
 import type { CategoryResult, DashboardOptions, SearchResult } from './model';
 import { parseDashboardResponse, parseGraphQLBody, parseSearchResults } from './parse';
 import { GraphQLRequest, buildDashboardRequest, buildSearchRequest } from './queries';
@@ -56,6 +57,11 @@ export class GhClient {
   ): Promise<SearchResult> {
     const body = await this.graphql(host, buildSearchRequest(keyword, extraQualifiers, maxItems));
     return parseSearchResults(parseGraphQLBody(body).data.c0);
+  }
+
+  /** Issue または PR 1 件の本文、未解決のレビューコメント、失敗した CI などを取る */
+  async fetchItemContext(host: string, url: string): Promise<ItemContext> {
+    return parseItemContext(await this.graphql(host, buildItemContextRequest(url)));
   }
 
   private async graphql(host: string, request: GraphQLRequest): Promise<string> {

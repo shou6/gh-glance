@@ -135,3 +135,20 @@ suite('classifyGhFailure', () => {
     assert.strictEqual(classifyGhFailure('could not resolve host'), 'other');
   });
 });
+
+suite('GhClient.fetchItemContext', () => {
+  test('項目の URL を変数にして gh api graphql を呼び、本文を読む', async () => {
+    const stdout = JSON.stringify({
+      data: { resource: { __typename: 'Issue', body: 'Body', labels: { nodes: [] } } },
+    });
+    const { run, calls } = fakeRunner({ stdout });
+    const context = await new GhClient(run).fetchItemContext(
+      'github.com',
+      'https://github.com/acme/web/issues/5'
+    );
+    assert.strictEqual(context.body, 'Body');
+    const { args } = calls[0];
+    assert.deepStrictEqual(args.slice(0, 4), ['api', 'graphql', '--hostname', 'github.com']);
+    assert.strictEqual(args[args.indexOf('url=https://github.com/acme/web/issues/5') - 1], '-f');
+  });
+});

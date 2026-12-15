@@ -8,17 +8,17 @@ import type {
 } from './model';
 import { CATEGORIES } from './queries';
 
-type Json = Record<string, unknown>;
+export type Json = Record<string, unknown>;
 
-function isObject(value: unknown): value is Json {
+export function isObject(value: unknown): value is Json {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function str(value: unknown): string {
+export function str(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-function num(value: unknown): number {
+export function num(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 }
 
@@ -26,11 +26,11 @@ function oneOf<T extends string>(value: unknown, allowed: readonly T[]): T | und
   return allowed.find((candidate) => candidate === value);
 }
 
-function login(value: unknown): string | undefined {
+export function login(value: unknown): string | undefined {
   return isObject(value) && typeof value.login === 'string' ? value.login : undefined;
 }
 
-function nodes(value: unknown): unknown[] {
+export function nodes(value: unknown): unknown[] {
   return isObject(value) && Array.isArray(value.nodes) ? value.nodes : [];
 }
 

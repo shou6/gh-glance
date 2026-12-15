@@ -104,6 +104,12 @@
         "title": "%command.checkoutPullRequest%",
         "category": "GH Glance",
         "icon": "$(git-branch)"
+      },
+      {
+        "command": "ghGlance.askAi",
+        "title": "%command.askAi%",
+        "category": "GH Glance",
+        "icon": "$(sparkle)"
       }
     ],
     "menus": {
@@ -125,6 +131,16 @@
         }
       ],
       "view/item/context": [
+        {
+          "command": "ghGlance.askAi",
+          "when": "view == ghGlance.dashboard && viewItem =~ /^(issue|pullRequest)$/",
+          "group": "inline@0"
+        },
+        {
+          "command": "ghGlance.askAi",
+          "when": "view == ghGlance.dashboard && viewItem =~ /^(issue|pullRequest)$/",
+          "group": "0_ai@1"
+        },
         {
           "command": "ghGlance.openInBrowser",
           "when": "view == ghGlance.dashboard && viewItem =~ /^(issue|pullRequest)$/",
@@ -157,6 +173,10 @@
         },
         {
           "command": "ghGlance.checkoutPullRequest",
+          "when": "false"
+        },
+        {
+          "command": "ghGlance.askAi",
           "when": "false"
         }
       ]
@@ -212,6 +232,99 @@
           "default": "gh",
           "scope": "machine",
           "markdownDescription": "%config.ghPath%"
+        },
+        "ghGlance.ai.agents": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "claudeCode",
+              "copilotChat",
+              "claudeChat",
+              "clipboard"
+            ],
+            "enumDescriptions": [
+              "%config.ai.agent.claudeCode%",
+              "%config.ai.agent.copilotChat%",
+              "%config.ai.agent.claudeChat%",
+              "%config.ai.agent.clipboard%"
+            ]
+          },
+          "uniqueItems": true,
+          "default": [
+            "claudeCode",
+            "copilotChat",
+            "claudeChat",
+            "clipboard"
+          ],
+          "markdownDescription": "%config.ai.agents%"
+        },
+        "ghGlance.ai.defaultAgent": {
+          "type": "string",
+          "enum": [
+            "ask",
+            "claudeCode",
+            "copilotChat",
+            "claudeChat",
+            "clipboard"
+          ],
+          "enumDescriptions": [
+            "%config.ai.defaultAgent.ask%",
+            "%config.ai.agent.claudeCode%",
+            "%config.ai.agent.copilotChat%",
+            "%config.ai.agent.claudeChat%",
+            "%config.ai.agent.clipboard%"
+          ],
+          "default": "ask",
+          "markdownDescription": "%config.ai.defaultAgent%"
+        },
+        "ghGlance.ai.includeDetails": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "%config.ai.includeDetails%"
+        },
+        "ghGlance.ai.instructions": {
+          "type": "string",
+          "default": "",
+          "editPresentation": "multilineText",
+          "markdownDescription": "%config.ai.instructions%"
+        },
+        "ghGlance.ai.claudeCode.launch": {
+          "type": "string",
+          "enum": [
+            "extension",
+            "terminal"
+          ],
+          "enumDescriptions": [
+            "%config.ai.claudeCode.launch.extension%",
+            "%config.ai.claudeCode.launch.terminal%"
+          ],
+          "default": "extension",
+          "markdownDescription": "%config.ai.claudeCode.launch%"
+        },
+        "ghGlance.ai.claudeCode.command": {
+          "type": "string",
+          "default": "claude",
+          "scope": "machine",
+          "markdownDescription": "%config.ai.claudeCode.command%"
+        },
+        "ghGlance.ai.copilotChat.mode": {
+          "type": "string",
+          "default": "agent",
+          "markdownDescription": "%config.ai.copilotChat.mode%"
+        },
+        "ghGlance.ai.claudeChat.target": {
+          "type": "string",
+          "enum": [
+            "web",
+            "desktop"
+          ],
+          "enumDescriptions": [
+            "%config.ai.claudeChat.target.web%",
+            "%config.ai.claudeChat.target.desktop%"
+          ],
+          "default": "web",
+          "markdownDescription": "%config.ai.claudeChat.target%"
         }
       }
     }
