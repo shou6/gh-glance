@@ -52,7 +52,7 @@ export function formatRelativeTime(t: Translate, iso: string, now: Date): string
   return t('{0}d ago', Math.floor(hours / 24));
 }
 
-function reviewText(t: Translate, decision: ReviewDecision): string {
+export function reviewText(t: Translate, decision: ReviewDecision): string {
   switch (decision) {
     case 'APPROVED':
       return t('Approved');

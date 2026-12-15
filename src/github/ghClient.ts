@@ -1,5 +1,5 @@
 import { ItemContext, buildItemContextRequest, parseItemContext } from './itemContext';
-import type { ItemDetail } from './itemDetail';
+import { ItemDetail, buildItemDetailRequest, parseItemDetail } from './itemDetail';
 import type { CategoryResult, DashboardOptions, SearchResult } from './model';
 import { parseDashboardResponse, parseGraphQLBody, parseSearchResults } from './parse';
 import { GraphQLRequest, buildDashboardRequest, buildSearchRequest } from './queries';
@@ -66,13 +66,30 @@ export class GhClient {
   }
 
   /** 詳細パネルに出す Issue または PR 1 件 */
-  async fetchItemDetail(_host: string, _url: string): Promise<ItemDetail> {
-    throw new Error('not implemented');
+  async fetchItemDetail(host: string, url: string): Promise<ItemDetail> {
+    return parseItemDetail(await this.graphql(host, buildItemDetailRequest(url)));
   }
 
   /** コメントやマージなど、GitHub を変える gh コマンドを動かす */
-  async runAction(_args: string[]): Promise<void> {
-    throw new Error('not implemented');
+  async runAction(args: string[]): Promise<void> {
+    const result = await this.exec(args);
+    if (result.code !== 0) {
+      const message =
+        result.stderr.trim() || result.stdout.trim() || 'gh exited with code ' + result.code;
+      throw new GhError(classifyGhFailure(message), message);
+    }
+  }
+
+  /** gh を動かす。gh が見つからない時は notInstalled にする */
+  private async exec(args: string[]): Promise<{ stdout: string; stderr: string; code: number }> {
+    try {
+      return await this.run(this.ghPath, args);
+    } catch (err) {
+      if (isErrno(err) && err.code === 'ENOENT') {
+        throw new GhError('notInstalled', 'GitHub CLI (gh) was not found.');
+      }
+      throw new GhError('other', err instanceof Error ? err.message : String(err));
+    }
   }
 
   private async graphql(host: string, request: GraphQLRequest): Promise<string> {
@@ -81,15 +98,7 @@ export class GhClient {
       // -F は数値を数値として送る。-f は常に文字列として送るので、検索語が型変換されない
       args.push(typeof value === 'number' ? '-F' : '-f', name + '=' + String(value));
     }
-    let result: { stdout: string; stderr: string; code: number };
-    try {
-      result = await this.run(this.ghPath, args);
-    } catch (err) {
-      if (isErrno(err) && err.code === 'ENOENT') {
-        throw new GhError('notInstalled', 'GitHub CLI (gh) was not found.');
-      }
-      throw new GhError('other', err instanceof Error ? err.message : String(err));
-    }
+    const result = await this.exec(args);
     // GraphQL のエラーがあると gh は 0 以外で終わるが、読めた分のデータは出力に含まれる
     if (result.code !== 0 && !hasData(result.stdout)) {
       const message =

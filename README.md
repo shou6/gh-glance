@@ -30,7 +30,7 @@ See at a glance the issues and pull requests that need you, with review and CI s
 
 1. Install [GitHub CLI](https://cli.github.com/) and sign in with `gh auth login`.
 2. Open the **GH Glance** view in the Activity Bar.
-3. Click an item to open it in the browser. Right-click for more actions.
+3. Click an item to show its details (description, CI checks, unresolved review comments, reviews and comments) in an editor tab. Use the arrow icon to open it in the browser, or right-click for more actions.
 4. Use the search icon in the view title to search across issues and pull requests.
 5. Click the sparkle icon on an item to ask an AI tool about it.
 
@@ -46,6 +46,10 @@ See at a glance the issues and pull requests that need you, with review and CI s
 | `ghGlance.notifications.enabled`     | `true`           | Show notifications on changes                                                                    |
 | `ghGlance.statusBar.enabled`         | `true`           | Show counts in the status bar                                                                    |
 | `ghGlance.ghPath`                    | `gh`             | Path to `gh` when it is not on the PATH that VS Code sees                                        |
+| `ghGlance.detailPanel.comment`       | `false`          | Allow commenting from the details panel                                                          |
+| `ghGlance.detailPanel.review`        | `false`          | Allow approving or requesting changes from the details panel                                     |
+| `ghGlance.detailPanel.merge`         | `false`          | Allow merging from the details panel                                                             |
+| `ghGlance.detailPanel.closeReopen`   | `false`          | Allow closing and reopening from the details panel                                               |
 | `ghGlance.ai.agents`                 | all              | AI tools offered by **Ask AI**, in order: `claudeCode`, `copilotChat`, `claudeChat`, `clipboard` |
 | `ghGlance.ai.defaultAgent`           | `ask`            | AI tool that **Ask AI** always uses. `ask` lets you choose each time                             |
 | `ghGlance.ai.includeDetails`         | `true`           | Add the description, review comments, reviews and failing CI checks to the prompt                |

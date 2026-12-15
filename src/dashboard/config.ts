@@ -10,6 +10,7 @@ import {
   normalizeDefaultAgent,
 } from '../ai/agents';
 import type { DashboardOptions } from '../github/model';
+import type { PanelActions } from '../view/detailHtml';
 import { normalizeHosts, normalizeMaxItems, normalizeRefreshMinutes } from '../settings';
 
 /** ghGlance.* の設定をまとめて読む */
@@ -33,6 +34,17 @@ export function readConfig(): Config {
     includeTeamReviewRequests: config.get<boolean>('includeTeamReviewRequests', true),
     notifications: config.get<boolean>('notifications.enabled', true),
     statusBar: config.get<boolean>('statusBar.enabled', true),
+  };
+}
+
+/** ghGlance.detailPanel.* の設定。詳細パネルで GitHub を変える操作を、1 つずつオンにする */
+export function readPanelActions(): PanelActions {
+  const config = vscode.workspace.getConfiguration('ghGlance.detailPanel');
+  return {
+    comment: config.get<boolean>('comment', false),
+    review: config.get<boolean>('review', false),
+    merge: config.get<boolean>('merge', false),
+    closeReopen: config.get<boolean>('closeReopen', false),
   };
 }
 

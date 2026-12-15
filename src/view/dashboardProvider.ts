@@ -120,8 +120,8 @@ export class DashboardProvider implements vscode.TreeDataProvider<DashboardNode>
         );
         treeItem.contextValue = item.kind;
         treeItem.command = {
-          command: 'ghGlance.openInBrowser',
-          title: vscode.l10n.t('Open in Browser'),
+          command: 'ghGlance.openDetails',
+          title: vscode.l10n.t('Show Details'),
           arguments: [node],
         };
         return treeItem;

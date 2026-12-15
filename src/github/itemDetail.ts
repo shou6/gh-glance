@@ -1,3 +1,4 @@
+import { isObject, login, nodes, num, parseGraphQLBody, str } from './parse';
 import type { GraphQLRequest } from './queries';
 import type { Mergeable, ReviewDecision } from './model';
 
@@ -56,10 +57,233 @@ export interface ItemDetail {
   checks: DetailCheck[];
 }
 
-export function buildItemDetailRequest(_url: string): GraphQLRequest {
-  throw new Error('not implemented');
+const COMMENT_FIELDS = 'author { login } createdAt bodyHTML';
+
+const QUERY = `query($url: URI!) {
+  resource(url: $url) {
+    __typename
+    ... on Issue {
+      number title url state createdAt bodyHTML viewerDidAuthor
+      author { login }
+      repository { nameWithOwner }
+      labels(first: 20) { nodes { name } }
+      comments(last: 50) { nodes { ${COMMENT_FIELDS} } }
+    }
+    ... on PullRequest {
+      number title url state createdAt bodyHTML viewerDidAuthor
+      isDraft headRefName baseRefName reviewDecision mergeable
+      author { login }
+      repository { nameWithOwner }
+      labels(first: 20) { nodes { name } }
+      comments(last: 50) { nodes { ${COMMENT_FIELDS} } }
+      reviews(last: 30) { nodes { state ${COMMENT_FIELDS} } }
+      reviewThreads(first: 50) {
+        nodes {
+          isResolved isOutdated path line
+          comments(first: 20) { nodes { ${COMMENT_FIELDS} } }
+        }
+      }
+      commits(last: 1) {
+        nodes {
+          commit {
+            statusCheckRollup {
+              contexts(first: 100) {
+                nodes {
+                  __typename
+                  ... on CheckRun { name status conclusion detailsUrl }
+                  ... on StatusContext { context state targetUrl }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}`;
+
+/** Issue または PR 1 件の詳細を取る問い合わせ。URL は変数で渡す */
+export function buildItemDetailRequest(url: string): GraphQLRequest {
+  return { query: QUERY, variables: { url } };
 }
 
-export function parseItemDetail(_body: string): ItemDetail {
-  throw new Error('not implemented');
+const FAILED_CONCLUSIONS = [
+  'FAILURE',
+  'TIMED_OUT',
+  'CANCELLED',
+  'ACTION_REQUIRED',
+  'STARTUP_FAILURE',
+];
+
+function optionalStr(value: unknown): string | undefined {
+  const text = str(value);
+  return text === '' ? undefined : text;
+}
+
+function comment(value: unknown): DetailComment | undefined {
+  if (!isObject(value)) {
+    return undefined;
+  }
+  return {
+    author: login(value.author),
+    createdAt: str(value.createdAt),
+    bodyHtml: str(value.bodyHTML),
+  };
+}
+
+function comments(value: unknown): DetailComment[] {
+  return nodes(value).flatMap((node) => {
+    const parsed = comment(node);
+    return parsed ? [parsed] : [];
+  });
+}
+
+function reviews(value: unknown): DetailReview[] {
+  return nodes(value).flatMap((node) => {
+    const parsed = comment(node);
+    return parsed && isObject(node) && parsed.bodyHtml.trim() !== ''
+      ? [
+          {
+            author: parsed.author,
+            state: str(node.state),
+            createdAt: parsed.createdAt,
+            bodyHtml: parsed.bodyHtml,
+          },
+        ]
+      : [];
+  });
+}
+
+function unresolvedThreads(value: unknown): DetailThread[] {
+  return nodes(value).flatMap((thread) => {
+    if (!isObject(thread) || thread.isResolved !== false) {
+      return [];
+    }
+    const line = num(thread.line);
+    return [
+      {
+        path: str(thread.path),
+        line: line > 0 ? line : undefined,
+        isOutdated: thread.isOutdated === true,
+        comments: comments(thread.comments),
+      },
+    ];
+  });
+}
+
+function checkRunState(status: string, conclusion: string): DetailCheck['state'] {
+  if (status !== 'COMPLETED') {
+    return 'pending';
+  }
+  if (conclusion === 'SUCCESS') {
+    return 'success';
+  }
+  return FAILED_CONCLUSIONS.includes(conclusion) ? 'failure' : 'neutral';
+}
+
+function statusState(state: string): DetailCheck['state'] {
+  switch (state) {
+    case 'SUCCESS':
+      return 'success';
+    case 'FAILURE':
+    case 'ERROR':
+      return 'failure';
+    case 'PENDING':
+    case 'EXPECTED':
+      return 'pending';
+    default:
+      return 'neutral';
+  }
+}
+
+function checks(commits: unknown): DetailCheck[] {
+  const last = nodes(commits).at(-1);
+  const commit = isObject(last) ? last.commit : undefined;
+  const rollup = isObject(commit) ? commit.statusCheckRollup : undefined;
+  return nodes(isObject(rollup) ? rollup.contexts : undefined).flatMap((node): DetailCheck[] => {
+    if (!isObject(node)) {
+      return [];
+    }
+    if (node.__typename === 'CheckRun') {
+      return [
+        {
+          name: str(node.name),
+          state: checkRunState(str(node.status), str(node.conclusion)),
+          url: optionalStr(node.detailsUrl),
+        },
+      ];
+    }
+    if (node.__typename === 'StatusContext') {
+      return [
+        {
+          name: str(node.context),
+          state: statusState(str(node.state)),
+          url: optionalStr(node.targetUrl),
+        },
+      ];
+    }
+    return [];
+  });
+}
+
+const STATES = ['OPEN', 'CLOSED', 'MERGED'] as const;
+const REVIEW_DECISIONS = ['APPROVED', 'CHANGES_REQUESTED', 'REVIEW_REQUIRED'] as const;
+const MERGEABLES = ['MERGEABLE', 'CONFLICTING', 'UNKNOWN'] as const;
+
+function oneOf<T extends string>(value: unknown, allowed: readonly T[]): T | undefined {
+  return allowed.find((candidate) => candidate === value);
+}
+
+/** buildItemDetailRequest の応答を読む。見つからない時は例外にする */
+export function parseItemDetail(body: string): ItemDetail {
+  const resource = parseGraphQLBody(body).data.resource;
+  if (
+    !isObject(resource) ||
+    (resource.__typename !== 'Issue' && resource.__typename !== 'PullRequest')
+  ) {
+    throw new Error('The issue or pull request was not found.');
+  }
+  const repository = isObject(resource.repository) ? str(resource.repository.nameWithOwner) : '';
+  const detail: ItemDetail = {
+    kind: resource.__typename === 'Issue' ? 'issue' : 'pullRequest',
+    number: num(resource.number),
+    title: str(resource.title),
+    url: str(resource.url),
+    repository,
+    state: oneOf(resource.state, STATES) ?? 'OPEN',
+    author: login(resource.author),
+    createdAt: str(resource.createdAt),
+    bodyHtml: str(resource.bodyHTML),
+    labels: nodes(resource.labels)
+      .map((label) => (isObject(label) ? str(label.name) : ''))
+      .filter((name) => name !== ''),
+    viewerDidAuthor: resource.viewerDidAuthor === true,
+    isDraft: resource.isDraft === true,
+    comments: comments(resource.comments),
+    reviews: [],
+    unresolvedThreads: [],
+    checks: [],
+  };
+  if (resource.__typename === 'PullRequest') {
+    const head = optionalStr(resource.headRefName);
+    const base = optionalStr(resource.baseRefName);
+    const decision = oneOf(resource.reviewDecision, REVIEW_DECISIONS);
+    const mergeable = oneOf(resource.mergeable, MERGEABLES);
+    if (head) {
+      detail.headRefName = head;
+    }
+    if (base) {
+      detail.baseRefName = base;
+    }
+    if (decision) {
+      detail.reviewDecision = decision;
+    }
+    if (mergeable) {
+      detail.mergeable = mergeable;
+    }
+    detail.reviews = reviews(resource.reviews);
+    detail.unresolvedThreads = unresolvedThreads(resource.reviewThreads);
+    detail.checks = checks(resource.commits);
+  }
+  return detail;
 }

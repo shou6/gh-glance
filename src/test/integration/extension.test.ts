@@ -49,6 +49,7 @@ suite('Extension', () => {
   test('一覧の行以外から呼ばれた、行に対するコマンドは何もしない', async () => {
     await vscode.extensions.getExtension(extensionId())?.activate();
     for (const command of [
+      'ghGlance.openDetails',
       'ghGlance.openInBrowser',
       'ghGlance.copyUrl',
       'ghGlance.checkoutPullRequest',
