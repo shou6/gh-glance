@@ -34,5 +34,15 @@
   "config.ai.copilotChat.mode": "開く Copilot Chat のモード。`agent`、`ask`、`edit` や、自作のモードの名前。",
   "config.ai.claudeChat.target": "Claude を開く場所。",
   "config.ai.claudeChat.target.web": "ブラウザーの claude.ai。",
-  "config.ai.claudeChat.target.desktop": "Claude のデスクトップアプリ。"
+  "config.ai.claudeChat.target.desktop": "Claude のデスクトップアプリ。",
+  "command.openDetails": "詳細を表示",
+  "config.detailPanel.comment": "詳細パネルから Issue と PR にコメントできるようにする。",
+  "config.detailPanel.review": "詳細パネルから PR をレビューできるようにする（レビューとしてのコメント、承認、変更の要求）。",
+  "config.detailPanel.merge": "詳細パネルから PR をマージできるようにする。",
+  "config.detailPanel.closeReopen": "詳細パネルから Issue と PR を閉じたり、開き直したりできるようにする。",
+  "config.detailPanel.reviewThreads": "詳細パネルから、未解決のレビューコメントに返信したり、解決済みにしたりできるようにする。",
+  "config.detailPanel.labels": "詳細パネルからラベルを変えられるようにする。",
+  "config.detailPanel.assignees": "詳細パネルから担当者を変えられるようにする。",
+  "config.detailPanel.reviewers": "詳細パネルから PR のレビュアーを変えられるようにする。",
+  "config.detailPanel.titleAndDraft": "詳細パネルからタイトルを変えたり、PR をドラフトとレビュー可能の間で切り替えたりできるようにする。"
 }

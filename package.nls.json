@@ -34,5 +34,15 @@
   "config.ai.copilotChat.mode": "Copilot Chat mode to open, such as `agent`, `ask`, `edit` or the name of a custom mode.",
   "config.ai.claudeChat.target": "Where to open Claude.",
   "config.ai.claudeChat.target.web": "claude.ai in the browser.",
-  "config.ai.claudeChat.target.desktop": "The Claude desktop app."
+  "config.ai.claudeChat.target.desktop": "The Claude desktop app.",
+  "command.openDetails": "Show Details",
+  "config.detailPanel.comment": "Allow commenting on issues and pull requests from the details panel.",
+  "config.detailPanel.review": "Allow reviewing pull requests from the details panel: comment as a review, approve or request changes.",
+  "config.detailPanel.merge": "Allow merging pull requests from the details panel.",
+  "config.detailPanel.closeReopen": "Allow closing and reopening issues and pull requests from the details panel.",
+  "config.detailPanel.reviewThreads": "Allow replying to and resolving unresolved review comments from the details panel.",
+  "config.detailPanel.labels": "Allow changing labels from the details panel.",
+  "config.detailPanel.assignees": "Allow changing assignees from the details panel.",
+  "config.detailPanel.reviewers": "Allow changing requested reviewers of pull requests from the details panel.",
+  "config.detailPanel.titleAndDraft": "Allow editing the title, and switching pull requests between draft and ready for review, from the details panel."
 }

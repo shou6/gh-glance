@@ -99,6 +99,12 @@
         "icon": "$(account)"
       },
       {
+        "command": "ghGlance.openDetails",
+        "title": "%command.openDetails%",
+        "category": "GH Glance",
+        "icon": "$(preview)"
+      },
+      {
         "command": "ghGlance.openInBrowser",
         "title": "%command.openInBrowser%",
         "category": "GH Glance",
@@ -180,6 +186,10 @@
       ],
       "commandPalette": [
         {
+          "command": "ghGlance.openDetails",
+          "when": "false"
+        },
+        {
           "command": "ghGlance.openInBrowser",
           "when": "false"
         },
@@ -242,6 +252,51 @@
           "type": "boolean",
           "default": true,
           "markdownDescription": "%config.statusBar%"
+        },
+        "ghGlance.detailPanel.comment": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "%config.detailPanel.comment%"
+        },
+        "ghGlance.detailPanel.review": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "%config.detailPanel.review%"
+        },
+        "ghGlance.detailPanel.merge": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "%config.detailPanel.merge%"
+        },
+        "ghGlance.detailPanel.closeReopen": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "%config.detailPanel.closeReopen%"
+        },
+        "ghGlance.detailPanel.reviewThreads": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "%config.detailPanel.reviewThreads%"
+        },
+        "ghGlance.detailPanel.labels": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "%config.detailPanel.labels%"
+        },
+        "ghGlance.detailPanel.assignees": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "%config.detailPanel.assignees%"
+        },
+        "ghGlance.detailPanel.reviewers": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "%config.detailPanel.reviewers%"
+        },
+        "ghGlance.detailPanel.titleAndDraft": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "%config.detailPanel.titleAndDraft%"
         },
         "ghGlance.ghPath": {
           "type": "string",

@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { registerCommands } from './dashboard/commands';
 import { DashboardController } from './dashboard/controller';
 import { DashboardNode, DashboardProvider } from './view/dashboardProvider';
+import { DetailPanels } from './view/detailPanel';
 
 /** エントリポイント。登録だけを行い、ロジックは各モジュールに置く */
 export function activate(context: vscode.ExtensionContext): void {
@@ -15,7 +16,15 @@ export function activate(context: vscode.ExtensionContext): void {
     return { provider, treeView };
   });
   const controller = new DashboardController(views, context.workspaceState);
+  const panels = new DetailPanels(controller);
   context.subscriptions.push(
+    panels,
+    vscode.commands.registerCommand('ghGlance.openDetails', (arg: unknown) => {
+      const node = arg as Partial<DashboardNode> | undefined;
+      if (node?.kind === 'item' && 'item' in node) {
+        panels.open(node as Extract<DashboardNode, { kind: 'item' }>);
+      }
+    }),
     ...views.flatMap((view) => [view.provider, view.treeView]),
     controller,
     ...registerCommands(controller),
