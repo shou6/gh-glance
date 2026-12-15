@@ -6,6 +6,10 @@
 
 See at a glance the issues and pull requests that need you, with review and CI status, right in the VS Code sidebar. It uses your GitHub CLI (`gh`) sign-in, so it works with github.com and GitHub Enterprise Server without another token.
 
+![Pull requests and issues in the sidebar](images/sidebar.png)
+
+![Details of a pull request in an editor tab](images/detail-panel.png)
+
 ## Features
 
 - **Five lists** in two views of the **GH Glance** sidebar, newest first:

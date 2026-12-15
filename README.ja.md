@@ -6,6 +6,10 @@
 
 自分の対応が要る Issue と PR を、レビューと CI の状態つきで VS Code のサイドバーに一覧する。GitHub CLI（`gh`）のサインインをそのまま使うので、別のトークンを用意せずに github.com と GitHub Enterprise Server で使える。
 
+![サイドバーの PR と Issue の一覧](images/sidebar.png)
+
+![エディターのタブに開いた PR の詳細](images/detail-panel.png)
+
 ## 機能
 
 - サイドバーの **GH Glance** の 2 つのビューに、5 つの一覧を更新の新しい順に表示する
