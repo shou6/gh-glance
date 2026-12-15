@@ -1,5 +1,10 @@
 import * as assert from 'assert';
-import { normalizeScopeMode, repoQualifiers, resolveScope } from '../../dashboard/scope';
+import {
+  isSingleRepository,
+  normalizeScopeMode,
+  repoQualifiers,
+  resolveScope,
+} from '../../dashboard/scope';
 
 const wx = { host: 'github.com', nameWithOwner: 'shou6/wx-netkeiba' };
 const upstream = { host: 'github.com', nameWithOwner: 'acme/wx-netkeiba' };
@@ -42,6 +47,26 @@ suite('resolveScope', () => {
   test('フォルダーを開いていない、または GitHub のリポジトリが無い時は絞らない', () => {
     assert.strictEqual(resolveScope('workspace', [], ['github.com']), undefined);
     assert.strictEqual(resolveScope('workspace', [ghe], ['github.com']), undefined);
+  });
+});
+
+suite('isSingleRepository', () => {
+  test('絞り込み先がちょうど 1 つの時だけ真にする', () => {
+    assert.strictEqual(isSingleRepository(undefined), false);
+    assert.strictEqual(isSingleRepository(new Map([['github.com', ['shou6/wx-netkeiba']]])), true);
+    assert.strictEqual(
+      isSingleRepository(new Map([['github.com', ['shou6/wx-netkeiba', 'acme/wx-netkeiba']]])),
+      false
+    );
+    assert.strictEqual(
+      isSingleRepository(
+        new Map([
+          ['github.com', ['shou6/wx-netkeiba']],
+          ['ghe.example.com', ['team/api']],
+        ])
+      ),
+      false
+    );
   });
 });
 

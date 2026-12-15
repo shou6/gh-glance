@@ -83,7 +83,23 @@ function reference(item: WorkItem): string {
 }
 
 /** 一覧の行の右側に出す説明。状態は対応が要るものだけを出す */
-export function itemDescription(t: Translate, item: WorkItem, now: Date): string {
+/** サイドバーの一覧。PR とレビュー依頼の一覧、Issue の一覧の 2 つ */
+export type ViewKind = 'pullRequests' | 'issues';
+
+/** 一覧に出す種類だけを、並び順を保って取り出す */
+export function categoriesForView(
+  _view: ViewKind,
+  _categories: CategoryResult[]
+): CategoryResult[] {
+  throw new Error('not implemented');
+}
+
+export function itemDescription(
+  t: Translate,
+  item: WorkItem,
+  now: Date,
+  _options: { hideRepository?: boolean } = {}
+): string {
   const parts = [reference(item)];
   if (item.kind === 'pullRequest') {
     if (item.isDraft) {

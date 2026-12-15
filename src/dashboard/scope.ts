@@ -31,6 +31,11 @@ export function resolveScope(
   return scope.size > 0 ? scope : undefined;
 }
 
+/** 絞り込み先のリポジトリがちょうど 1 つか。1 つなら一覧の行からリポジトリ名を省ける */
+export function isSingleRepository(_scope: Map<string, string[]> | undefined): boolean {
+  throw new Error('not implemented');
+}
+
 /** 検索に足す repo: の条件。複数並べると、いずれかに一致するものを探す */
 export function repoQualifiers(repos: string[]): string {
   return repos.map((repo) => 'repo:' + repo).join(' ');
