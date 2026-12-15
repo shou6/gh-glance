@@ -14,6 +14,15 @@ export interface DetailComment {
 export interface DetailReview extends DetailComment {
   /** GitHub の PullRequestReviewState（APPROVED など） */
   state: string;
+  /** レビューで付けた行へのコメント */
+  comments: ReviewLineComment[];
+}
+
+/** レビューで付けた行へのコメント */
+export interface ReviewLineComment {
+  path: string;
+  line: number | undefined;
+  bodyHtml: string;
 }
 
 /** 未解決のレビューのスレッド */
@@ -60,6 +69,8 @@ export interface ItemDetail {
   comments: DetailComment[];
   reviews: DetailReview[];
   unresolvedThreads: DetailThread[];
+  /** 解決済みのスレッド */
+  resolvedThreads: DetailThread[];
   checks: DetailCheck[];
 }
 
@@ -159,6 +170,7 @@ function reviews(value: unknown): DetailReview[] {
             state: str(node.state),
             createdAt: parsed.createdAt,
             bodyHtml: parsed.bodyHtml,
+            comments: [],
           },
         ]
       : [];
@@ -293,6 +305,7 @@ export function parseItemDetail(body: string): ItemDetail {
     comments: comments(resource.comments),
     reviews: [],
     unresolvedThreads: [],
+    resolvedThreads: [],
     checks: [],
   };
   if (resource.__typename === 'PullRequest') {

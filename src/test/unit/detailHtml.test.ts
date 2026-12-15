@@ -61,6 +61,7 @@ function detail(overrides: Partial<ItemDetail> = {}): ItemDetail {
     comments: [],
     reviews: [],
     unresolvedThreads: [],
+    resolvedThreads: [],
     checks: [],
     ...overrides,
   };
@@ -176,6 +177,7 @@ suite('renderDetailHtml', () => {
             state: 'CHANGES_REQUESTED',
             createdAt: '2026-12-02T00:00:00Z',
             bodyHtml: '<p>Fix</p>',
+            comments: [],
           },
         ],
         comments: [{ author: 'erin', createdAt: '2026-12-02T00:00:00Z', bodyHtml: '<p>Hi</p>' }],
@@ -272,6 +274,48 @@ suite('renderDetailHtml の編集とスレッド', () => {
     for (const name of ['alice', 'erin', 'acme/core']) {
       assert.ok(html.includes(name), name);
     }
+  });
+});
+
+suite('renderDetailHtml のレビューとスレッドの表示', () => {
+  test('レビューの行へのコメントを、ファイルと行と一緒にやり取りに出す', () => {
+    const html = renderDetailHtml(
+      t,
+      detail({
+        reviews: [
+          {
+            author: 'erin',
+            state: 'COMMENTED',
+            createdAt: '2026-12-02T00:00:00Z',
+            bodyHtml: '',
+            comments: [{ path: 'src/c.ts', line: 3, bodyHtml: '<p>Nit</p>' }],
+          },
+        ],
+      }),
+      NONE,
+      context
+    );
+    assert.ok(html.includes('src/c.ts:3'));
+    assert.ok(html.includes('<p>Nit</p>'));
+  });
+
+  test('解決済みのスレッドは、折りたたんで出す', () => {
+    const html = renderDetailHtml(
+      t,
+      detail({ resolvedThreads: [{ ...THREAD, id: 'PRRT_9', path: 'src/z.ts' }] }),
+      ALL,
+      context
+    );
+    assert.match(html, /<details[^>]*>[\s\S]*src\/z\.ts:10[\s\S]*<\/details>/);
+    assert.ok(!html.includes('data-thread="PRRT_9"'));
+  });
+
+  test('タイトルの編集はアイコンだけのボタンにし、名前は aria-label で付ける', () => {
+    const html = renderDetailHtml(t, detail(), ALL, context);
+    const match = /<button data-action="editTitle"([^>]*)>([\s\S]*?)<\/button>/.exec(html);
+    assert.ok(match);
+    assert.match(match[1], /aria-label="Edit Title"/);
+    assert.ok(!match[2].includes('Edit Title'));
   });
 });
 

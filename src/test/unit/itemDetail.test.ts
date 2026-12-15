@@ -69,6 +69,7 @@ suite('parseItemDetail', () => {
       ],
       reviews: [],
       unresolvedThreads: [],
+      resolvedThreads: [],
       checks: [],
     });
   });
@@ -103,6 +104,15 @@ suite('parseItemDetail', () => {
               bodyHTML: '<p>Fix it</p>',
             },
             { author: { login: 'dave' }, state: 'APPROVED', createdAt: '', bodyHTML: '' },
+            {
+              author: { login: 'erin' },
+              state: 'COMMENTED',
+              createdAt: '2026-12-04T00:00:00Z',
+              bodyHTML: '',
+              comments: {
+                nodes: [{ path: 'src/c.ts', line: 3, originalLine: 2, bodyHTML: '<p>Nit</p>' }],
+              },
+            },
           ],
         },
         reviewThreads: {
@@ -118,6 +128,7 @@ suite('parseItemDetail', () => {
               },
             },
             {
+              id: 'PRRT_2',
               isResolved: true,
               isOutdated: false,
               path: 'src/b.ts',
@@ -187,6 +198,14 @@ suite('parseItemDetail', () => {
         state: 'CHANGES_REQUESTED',
         createdAt: '2026-12-03T00:00:00Z',
         bodyHtml: '<p>Fix it</p>',
+        comments: [],
+      },
+      {
+        author: 'erin',
+        state: 'COMMENTED',
+        createdAt: '2026-12-04T00:00:00Z',
+        bodyHtml: '',
+        comments: [{ path: 'src/c.ts', line: 3, bodyHtml: '<p>Nit</p>' }],
       },
     ]);
     assert.deepStrictEqual(detail.reviewRequests, ['erin', 'acme/core']);
@@ -198,6 +217,9 @@ suite('parseItemDetail', () => {
         isOutdated: true,
         comments: [{ author: 'carol', createdAt: 'x', bodyHtml: '<p>Here</p>' }],
       },
+    ]);
+    assert.deepStrictEqual(detail.resolvedThreads, [
+      { id: 'PRRT_2', path: 'src/b.ts', line: 1, isOutdated: false, comments: [] },
     ]);
     assert.deepStrictEqual(detail.checks, [
       { name: 'build', state: 'success', url: 'https://ci/build' },
