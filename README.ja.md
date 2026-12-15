@@ -1,6 +1,6 @@
-# My Extension
+# GH Glance
 
-[![CI](https://github.com/shou6/my-extension/actions/workflows/ci.yml/badge.svg)](https://github.com/shou6/my-extension/actions/workflows/ci.yml)
+[![CI](https://github.com/shou6/gh-glance/actions/workflows/ci.yml/badge.svg)](https://github.com/shou6/gh-glance/actions/workflows/ci.yml)
 
 [English](README.md)
 
@@ -13,7 +13,7 @@
 ## 使い方
 
 1. コマンドパレット（`Ctrl+Shift+P` / `Cmd+Shift+P`）を開く
-2. **My Extension: Hello World** を実行する
+2. **GH Glance: Hello World** を実行する
 
 ## 動作環境
 

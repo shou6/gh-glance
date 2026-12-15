@@ -6,7 +6,7 @@ const COMMON = ['package.json', 'README.md', 'LICENSE', 'resources/icon.png'];
 suite('parseVsceLs', () => {
   test('vsce ls の出力から、ファイルの一覧だけを取り出す', () => {
     const output = [
-      '> my-extension@0.0.1 vscode:prepublish',
+      '> gh-glance@0.0.1 vscode:prepublish',
       '> npm run package',
       '',
       ' INFO  Files included in the VSIX:',

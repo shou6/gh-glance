@@ -21,3 +21,9 @@ Thumbs.db
 *.tmp
 *.log
 *.stackdump
+
+# 手元の開発環境だけで使うもの（AI 向けの指示と設定、作業メモ、公開手順などのメモ）
+CLAUDE.md
+.claude/
+.automation/
+docs/
