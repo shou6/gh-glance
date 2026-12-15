@@ -163,13 +163,11 @@ export class DashboardProvider implements vscode.TreeDataProvider<DashboardNode>
       });
     }
     nodes.push(
-      ...categoriesForView(this.view, state.categories).map(
-        (category): DashboardNode => ({
-          kind: 'category',
-          host: state.host,
-          category,
-        })
-      )
+      ...categoriesForView(this.view, state.categories).map((category): DashboardNode => ({
+        kind: 'category',
+        host: state.host,
+        category,
+      }))
     );
     return nodes;
   }

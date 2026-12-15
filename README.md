@@ -47,9 +47,14 @@ See at a glance the issues and pull requests that need you, with review and CI s
 | `ghGlance.statusBar.enabled`         | `true`           | Show counts in the status bar                                                                    |
 | `ghGlance.ghPath`                    | `gh`             | Path to `gh` when it is not on the PATH that VS Code sees                                        |
 | `ghGlance.detailPanel.comment`       | `false`          | Allow commenting from the details panel                                                          |
-| `ghGlance.detailPanel.review`        | `false`          | Allow approving or requesting changes from the details panel                                     |
+| `ghGlance.detailPanel.review`        | `false`          | Allow commenting as a review, approving or requesting changes from the details panel             |
 | `ghGlance.detailPanel.merge`         | `false`          | Allow merging from the details panel                                                             |
 | `ghGlance.detailPanel.closeReopen`   | `false`          | Allow closing and reopening from the details panel                                               |
+| `ghGlance.detailPanel.reviewThreads` | `false`          | Allow replying to and resolving review comments from the details panel                           |
+| `ghGlance.detailPanel.labels`        | `false`          | Allow changing labels from the details panel                                                     |
+| `ghGlance.detailPanel.assignees`     | `false`          | Allow changing assignees from the details panel                                                  |
+| `ghGlance.detailPanel.reviewers`     | `false`          | Allow changing reviewers from the details panel                                                  |
+| `ghGlance.detailPanel.titleAndDraft` | `false`          | Allow editing the title and switching draft from the details panel                               |
 | `ghGlance.ai.agents`                 | all              | AI tools offered by **Ask AI**, in order: `claudeCode`, `copilotChat`, `claudeChat`, `clipboard` |
 | `ghGlance.ai.defaultAgent`           | `ask`            | AI tool that **Ask AI** always uses. `ask` lets you choose each time                             |
 | `ghGlance.ai.includeDetails`         | `true`           | Add the description, review comments, reviews and failing CI checks to the prompt                |

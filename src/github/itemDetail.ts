@@ -73,6 +73,7 @@ const QUERY = `query($url: URI!) {
       author { login }
       repository { nameWithOwner }
       labels(first: 20) { nodes { name } }
+      assignees(first: 20) { nodes { login } }
       comments(last: 50) { nodes { ${COMMENT_FIELDS} } }
     }
     ... on PullRequest {
@@ -81,11 +82,15 @@ const QUERY = `query($url: URI!) {
       author { login }
       repository { nameWithOwner }
       labels(first: 20) { nodes { name } }
+      assignees(first: 20) { nodes { login } }
       comments(last: 50) { nodes { ${COMMENT_FIELDS} } }
+      reviewRequests(first: 20) {
+        nodes { requestedReviewer { __typename ... on User { login } ... on Team { combinedSlug } } }
+      }
       reviews(last: 30) { nodes { state ${COMMENT_FIELDS} } }
       reviewThreads(first: 50) {
         nodes {
-          isResolved isOutdated path line
+          id isResolved isOutdated path line
           comments(first: 20) { nodes { ${COMMENT_FIELDS} } }
         }
       }
@@ -168,7 +173,7 @@ function unresolvedThreads(value: unknown): DetailThread[] {
     const line = num(thread.line);
     return [
       {
-        id: '',
+        id: str(thread.id),
         path: str(thread.path),
         line: line > 0 ? line : undefined,
         isOutdated: thread.isOutdated === true,
@@ -233,6 +238,23 @@ function checks(commits: unknown): DetailCheck[] {
   });
 }
 
+function logins(value: unknown): string[] {
+  return nodes(value)
+    .map((node) => login(node) ?? '')
+    .filter((name) => name !== '');
+}
+
+function reviewRequests(value: unknown): string[] {
+  return nodes(value).flatMap((node) => {
+    const reviewer = isObject(node) ? node.requestedReviewer : undefined;
+    if (!isObject(reviewer)) {
+      return [];
+    }
+    const name = reviewer.__typename === 'Team' ? str(reviewer.combinedSlug) : str(reviewer.login);
+    return name === '' ? [] : [name];
+  });
+}
+
 const STATES = ['OPEN', 'CLOSED', 'MERGED'] as const;
 const REVIEW_DECISIONS = ['APPROVED', 'CHANGES_REQUESTED', 'REVIEW_REQUIRED'] as const;
 const MERGEABLES = ['MERGEABLE', 'CONFLICTING', 'UNKNOWN'] as const;
@@ -264,7 +286,7 @@ export function parseItemDetail(body: string): ItemDetail {
     labels: nodes(resource.labels)
       .map((label) => (isObject(label) ? str(label.name) : ''))
       .filter((name) => name !== ''),
-    assignees: [],
+    assignees: logins(resource.assignees),
     reviewRequests: [],
     viewerDidAuthor: resource.viewerDidAuthor === true,
     isDraft: resource.isDraft === true,
@@ -290,6 +312,7 @@ export function parseItemDetail(body: string): ItemDetail {
     if (mergeable) {
       detail.mergeable = mergeable;
     }
+    detail.reviewRequests = reviewRequests(resource.reviewRequests);
     detail.reviews = reviews(resource.reviews);
     detail.unresolvedThreads = unresolvedThreads(resource.reviewThreads);
     detail.checks = checks(resource.commits);
@@ -304,10 +327,29 @@ export interface RepoOptions {
   users: string[];
 }
 
-export function buildRepoOptionsRequest(_repository: string): GraphQLRequest {
-  throw new Error('not implemented');
+const REPO_OPTIONS_QUERY = `query($owner: String!, $name: String!) {
+  repository(owner: $owner, name: $name) {
+    labels(first: 100, orderBy: { field: NAME, direction: ASC }) { nodes { name } }
+    assignableUsers(first: 100) { nodes { login } }
+  }
+}`;
+
+/** リポジトリのラベルと、担当者やレビュアーに選べる人を取る問い合わせ。repository は owner/name */
+export function buildRepoOptionsRequest(repository: string): GraphQLRequest {
+  const [owner, name] = repository.split('/');
+  return { query: REPO_OPTIONS_QUERY, variables: { owner: owner ?? '', name: name ?? '' } };
 }
 
-export function parseRepoOptions(_body: string): RepoOptions {
-  throw new Error('not implemented');
+/** buildRepoOptionsRequest の応答を読む */
+export function parseRepoOptions(body: string): RepoOptions {
+  const repository = parseGraphQLBody(body).data.repository;
+  if (!isObject(repository)) {
+    throw new Error('The repository was not found.');
+  }
+  return {
+    labels: nodes(repository.labels)
+      .map((label) => (isObject(label) ? str(label.name) : ''))
+      .filter((name) => name !== ''),
+    users: logins(repository.assignableUsers),
+  };
 }

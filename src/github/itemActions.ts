@@ -30,6 +30,10 @@ export function buildActionArgs(
   switch (action) {
     case 'comment':
       return hasBody ? [command, 'comment', target.url, '--body', body] : undefined;
+    case 'reviewComment':
+      return isPr && hasBody
+        ? ['pr', 'review', target.url, '--comment', '--body', body]
+        : undefined;
     case 'approve':
       return isPr
         ? ['pr', 'review', target.url, '--approve', ...(hasBody ? ['--body', body] : [])]
@@ -51,31 +55,74 @@ export function buildActionArgs(
 /** 選び直して変える項目 */
 export type EditField = 'labels' | 'assignees' | 'reviewers';
 
+const EDIT_FLAGS: Record<EditField, string> = {
+  labels: 'label',
+  assignees: 'assignee',
+  reviewers: 'reviewer',
+};
+
+/** 今の値と選び直した値の差を、gh issue edit / gh pr edit の引数にする。変わらない時は undefined */
 export function buildEditArgs(
-  _target: ActionTarget,
-  _field: EditField,
-  _current: string[],
-  _selected: string[]
+  target: ActionTarget,
+  field: EditField,
+  current: string[],
+  selected: string[]
 ): string[] | undefined {
-  throw new Error('not implemented');
+  if (field === 'reviewers' && target.kind !== 'pullRequest') {
+    return undefined;
+  }
+  const flag = EDIT_FLAGS[field];
+  const added = selected.filter((value) => !current.includes(value));
+  const removed = current.filter((value) => !selected.includes(value));
+  if (added.length === 0 && removed.length === 0) {
+    return undefined;
+  }
+  return [
+    target.kind === 'issue' ? 'issue' : 'pr',
+    'edit',
+    target.url,
+    ...added.flatMap((value) => ['--add-' + flag, value]),
+    ...removed.flatMap((value) => ['--remove-' + flag, value]),
+  ];
 }
 
+/** タイトルを変える引数。空か同じ時は undefined */
 export function buildTitleArgs(
-  _target: ActionTarget,
-  _current: string,
-  _title: string
+  target: ActionTarget,
+  current: string,
+  title: string
 ): string[] | undefined {
-  throw new Error('not implemented');
+  const trimmed = title.trim();
+  if (trimmed === '' || trimmed === current.trim()) {
+    return undefined;
+  }
+  return [target.kind === 'issue' ? 'issue' : 'pr', 'edit', target.url, '--title', trimmed];
 }
 
-export function buildDraftArgs(_target: ActionTarget, _toDraft: boolean): string[] | undefined {
-  throw new Error('not implemented');
+/** PR をドラフトに戻す（toDraft）か、レビュー可能にする引数 */
+export function buildDraftArgs(target: ActionTarget, toDraft: boolean): string[] | undefined {
+  if (target.kind !== 'pullRequest') {
+    return undefined;
+  }
+  return ['pr', 'ready', target.url, ...(toDraft ? ['--undo'] : [])];
 }
 
-export function buildThreadReplyRequest(_threadId: string, _body: string): GraphQLRequest {
-  throw new Error('not implemented');
+/** レビューのスレッドに返信する mutation。ID と本文は変数で渡す */
+export function buildThreadReplyRequest(threadId: string, body: string): GraphQLRequest {
+  return {
+    query: `mutation($threadId: ID!, $body: String!) {
+  addPullRequestReviewThreadReply(input: { pullRequestReviewThreadId: $threadId, body: $body }) { comment { id } }
+}`,
+    variables: { threadId, body },
+  };
 }
 
-export function buildResolveThreadRequest(_threadId: string): GraphQLRequest {
-  throw new Error('not implemented');
+/** レビューのスレッドを解決済みにする mutation */
+export function buildResolveThreadRequest(threadId: string): GraphQLRequest {
+  return {
+    query: `mutation($threadId: ID!) {
+  resolveReviewThread(input: { threadId: $threadId }) { thread { id } }
+}`,
+    variables: { threadId },
+  };
 }

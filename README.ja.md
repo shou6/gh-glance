@@ -47,9 +47,14 @@
 | `ghGlance.statusBar.enabled`         | `true`           | ステータスバーに件数を表示する                                                                 |
 | `ghGlance.ghPath`                    | `gh`             | VS Code から見える PATH に `gh` が無い時の、`gh` のパス                                        |
 | `ghGlance.detailPanel.comment`       | `false`          | 詳細パネルからコメントできるようにする                                                         |
-| `ghGlance.detailPanel.review`        | `false`          | 詳細パネルから承認・変更の要求をできるようにする                                               |
+| `ghGlance.detailPanel.review`        | `false`          | 詳細パネルからレビュー（レビューとしてのコメント・承認・変更の要求）をできるようにする         |
 | `ghGlance.detailPanel.merge`         | `false`          | 詳細パネルからマージできるようにする                                                           |
 | `ghGlance.detailPanel.closeReopen`   | `false`          | 詳細パネルから閉じる・開き直すをできるようにする                                               |
+| `ghGlance.detailPanel.reviewThreads` | `false`          | 詳細パネルからレビューコメントに返信・解決できるようにする                                     |
+| `ghGlance.detailPanel.labels`        | `false`          | 詳細パネルからラベルを変えられるようにする                                                     |
+| `ghGlance.detailPanel.assignees`     | `false`          | 詳細パネルから担当者を変えられるようにする                                                     |
+| `ghGlance.detailPanel.reviewers`     | `false`          | 詳細パネルからレビュアーを変えられるようにする                                                 |
+| `ghGlance.detailPanel.titleAndDraft` | `false`          | 詳細パネルからタイトルとドラフトを変えられるようにする                                         |
 | `ghGlance.ai.agents`                 | すべて           | **AI に頼む** で選べる AI ツールと順番：`claudeCode`、`copilotChat`、`claudeChat`、`clipboard` |
 | `ghGlance.ai.defaultAgent`           | `ask`            | **AI に頼む** でいつも使う AI ツール。`ask` の時は毎回選ぶ                                     |
 | `ghGlance.ai.includeDetails`         | `true`           | 本文、レビューコメント、レビュー、失敗している CI をプロンプトに入れる                         |

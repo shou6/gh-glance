@@ -2,8 +2,17 @@ import { randomBytes } from 'crypto';
 import * as vscode from 'vscode';
 import type { DashboardController } from '../dashboard/controller';
 import { readPanelActions } from '../dashboard/config';
-import { ItemAction, buildActionArgs } from '../github/itemActions';
-import type { ItemDetail } from '../github/itemDetail';
+import {
+  EditField,
+  ItemAction,
+  buildActionArgs,
+  buildDraftArgs,
+  buildEditArgs,
+  buildResolveThreadRequest,
+  buildThreadReplyRequest,
+  buildTitleArgs,
+} from '../github/itemActions';
+import type { ItemDetail, RepoOptions } from '../github/itemDetail';
 import type { DashboardNode } from './dashboardProvider';
 import { HtmlContext, PanelActions, renderDetailHtml, renderMessageHtml } from './detailHtml';
 
@@ -20,11 +29,28 @@ const ITEM_COMMANDS: Record<string, string> = {
 /** 設定でオンにした時だけできる操作と、その設定 */
 const GITHUB_ACTIONS: Record<string, keyof PanelActions> = {
   comment: 'comment',
+  reviewComment: 'review',
   approve: 'review',
   requestChanges: 'review',
   merge: 'merge',
   close: 'closeReopen',
   reopen: 'closeReopen',
+  editLabels: 'labels',
+  editAssignees: 'assignees',
+  editReviewers: 'reviewers',
+  editTitle: 'titleAndDraft',
+  markReady: 'titleAndDraft',
+  convertToDraft: 'titleAndDraft',
+  replyThread: 'reviewThreads',
+  replyAndResolve: 'reviewThreads',
+  resolveThread: 'reviewThreads',
+};
+
+/** 選び直して変える項目と、ボタンの名前 */
+const EDIT_FIELDS: Record<string, EditField> = {
+  editLabels: 'labels',
+  editAssignees: 'assignees',
+  editReviewers: 'reviewers',
 };
 
 interface OpenPanel {
@@ -132,7 +158,11 @@ export class DetailPanels implements vscode.Disposable {
     if (typeof message !== 'object' || message === null) {
       return;
     }
-    const { action, body } = message as { action?: unknown; body?: unknown };
+    const { action, body, thread } = message as {
+      action?: unknown;
+      body?: unknown;
+      thread?: unknown;
+    };
     if (typeof action !== 'string') {
       return;
     }
@@ -150,12 +180,147 @@ export class DetailPanels implements vscode.Disposable {
     if (!setting || !readPanelActions()[setting] || !open.detail) {
       return;
     }
-    await this.runGitHubAction(
-      open,
-      open.detail,
-      action as ItemAction,
-      typeof body === 'string' ? body : ''
+    const detail = open.detail;
+    const text = typeof body === 'string' ? body : '';
+    const field = EDIT_FIELDS[action];
+    if (field) {
+      await this.editField(open, detail, field);
+    } else if (action === 'editTitle') {
+      await this.editTitle(open, detail);
+    } else if (action === 'markReady' || action === 'convertToDraft') {
+      const args = buildDraftArgs(detail, action === 'convertToDraft');
+      if (args) {
+        await this.perform(open, detail, () => this.controller.client.runAction(args));
+      }
+    } else if (
+      action === 'replyThread' ||
+      action === 'replyAndResolve' ||
+      action === 'resolveThread'
+    ) {
+      await this.handleThread(open, detail, action, thread, text);
+    } else {
+      await this.runGitHubAction(open, detail, action as ItemAction, text);
+    }
+  }
+
+  /** 操作を行い、終わったらパネルと一覧を取り直す。失敗はエラーとして知らせる */
+  private async perform(
+    open: OpenPanel,
+    detail: ItemDetail,
+    task: () => Promise<void>
+  ): Promise<void> {
+    void open.panel.webview.postMessage({ type: 'busy', busy: true });
+    try {
+      await task();
+      vscode.window.setStatusBarMessage(
+        vscode.l10n.t('Done: {0}#{1}', detail.repository, detail.number),
+        4000
+      );
+      await this.load(open);
+      void this.controller.refresh(false);
+    } catch (err) {
+      void vscode.window.showErrorMessage(
+        vscode.l10n.t(
+          'GH Glance: the operation failed: {0}',
+          err instanceof Error ? err.message : String(err)
+        )
+      );
+    } finally {
+      void open.panel.webview.postMessage({ type: 'busy', busy: false });
+    }
+  }
+
+  /** ラベル、担当者、レビュアーを、リポジトリの候補から選び直す */
+  private async editField(open: OpenPanel, detail: ItemDetail, field: EditField): Promise<void> {
+    const current =
+      field === 'labels'
+        ? detail.labels
+        : field === 'assignees'
+          ? detail.assignees
+          : // チームへの依頼は候補に出ないので、選び直しの対象にしない
+            detail.reviewRequests.filter((name) => !name.includes('/'));
+    let options: RepoOptions;
+    try {
+      options = await vscode.window.withProgress(
+        { location: vscode.ProgressLocation.Notification, title: vscode.l10n.t('Loading...') },
+        () => this.controller.client.fetchRepoOptions(open.node.host, detail.repository)
+      );
+    } catch (err) {
+      void vscode.window.showErrorMessage(
+        vscode.l10n.t(
+          'GH Glance: the operation failed: {0}',
+          err instanceof Error ? err.message : String(err)
+        )
+      );
+      return;
+    }
+    const candidates = field === 'labels' ? options.labels : options.users;
+    // PR の作成者は自分の PR のレビュアーになれない
+    const names = [...new Set([...current, ...candidates])].filter(
+      (name) => field !== 'reviewers' || name !== detail.author
     );
+    const placeHolder =
+      field === 'labels'
+        ? vscode.l10n.t('Select labels')
+        : field === 'assignees'
+          ? vscode.l10n.t('Select assignees')
+          : vscode.l10n.t('Select reviewers');
+    const picked = await vscode.window.showQuickPick(
+      names.map((name) => ({ label: name, picked: current.includes(name) })),
+      { canPickMany: true, placeHolder }
+    );
+    if (!picked) {
+      return;
+    }
+    const args = buildEditArgs(
+      detail,
+      field,
+      current,
+      picked.map((item) => item.label)
+    );
+    if (args) {
+      await this.perform(open, detail, () => this.controller.client.runAction(args));
+    }
+  }
+
+  private async editTitle(open: OpenPanel, detail: ItemDetail): Promise<void> {
+    const title = await vscode.window.showInputBox({
+      prompt: vscode.l10n.t('Edit the title of {0}#{1}', detail.repository, detail.number),
+      value: detail.title,
+    });
+    const args = title === undefined ? undefined : buildTitleArgs(detail, detail.title, title);
+    if (args) {
+      await this.perform(open, detail, () => this.controller.client.runAction(args));
+    }
+  }
+
+  /** 未解決のレビューのスレッドへの返信と解決 */
+  private async handleThread(
+    open: OpenPanel,
+    detail: ItemDetail,
+    action: 'replyThread' | 'replyAndResolve' | 'resolveThread',
+    thread: unknown,
+    body: string
+  ): Promise<void> {
+    // webview から送られた ID なので、表示しているスレッドのものかを確かめる
+    const target = detail.unresolvedThreads.find((t) => t.id !== '' && t.id === thread);
+    if (!target) {
+      return;
+    }
+    if (action !== 'resolveThread' && body.trim() === '') {
+      void vscode.window.showWarningMessage(vscode.l10n.t('Write a comment first.'));
+      return;
+    }
+    const host = open.node.host;
+    const client = this.controller.client;
+    await this.perform(open, detail, async () => {
+      if (action !== 'resolveThread') {
+        await client.mutate(host, buildThreadReplyRequest(target.id, body));
+      }
+      if (action !== 'replyThread') {
+        await client.mutate(host, buildResolveThreadRequest(target.id));
+      }
+    });
   }
 
   private async runGitHubAction(
@@ -173,25 +338,7 @@ export class DetailPanels implements vscode.Disposable {
       void vscode.window.showWarningMessage(vscode.l10n.t('Write a comment first.'));
       return;
     }
-    void open.panel.webview.postMessage({ type: 'busy', busy: true });
-    try {
-      await this.controller.client.runAction(args);
-      vscode.window.setStatusBarMessage(
-        vscode.l10n.t('Done: {0}#{1}', detail.repository, detail.number),
-        4000
-      );
-      await this.load(open);
-      void this.controller.refresh(false);
-    } catch (err) {
-      void vscode.window.showErrorMessage(
-        vscode.l10n.t(
-          'GH Glance: the operation failed: {0}',
-          err instanceof Error ? err.message : String(err)
-        )
-      );
-    } finally {
-      void open.panel.webview.postMessage({ type: 'busy', busy: false });
-    }
+    await this.perform(open, detail, () => this.controller.client.runAction(args));
   }
 
   /** 取り消せない、または影響の大きい操作は確かめる。マージは方法を選ぶ */

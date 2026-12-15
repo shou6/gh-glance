@@ -273,6 +273,31 @@
           "default": false,
           "markdownDescription": "%config.detailPanel.closeReopen%"
         },
+        "ghGlance.detailPanel.reviewThreads": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "%config.detailPanel.reviewThreads%"
+        },
+        "ghGlance.detailPanel.labels": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "%config.detailPanel.labels%"
+        },
+        "ghGlance.detailPanel.assignees": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "%config.detailPanel.assignees%"
+        },
+        "ghGlance.detailPanel.reviewers": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "%config.detailPanel.reviewers%"
+        },
+        "ghGlance.detailPanel.titleAndDraft": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "%config.detailPanel.titleAndDraft%"
+        },
         "ghGlance.ghPath": {
           "type": "string",
           "default": "gh",

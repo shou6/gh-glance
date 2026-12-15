@@ -1,5 +1,12 @@
 import { ItemContext, buildItemContextRequest, parseItemContext } from './itemContext';
-import { ItemDetail, RepoOptions, buildItemDetailRequest, parseItemDetail } from './itemDetail';
+import {
+  ItemDetail,
+  RepoOptions,
+  buildItemDetailRequest,
+  buildRepoOptionsRequest,
+  parseItemDetail,
+  parseRepoOptions,
+} from './itemDetail';
 import type { CategoryResult, DashboardOptions, SearchResult } from './model';
 import { parseDashboardResponse, parseGraphQLBody, parseSearchResults } from './parse';
 import { GraphQLRequest, buildDashboardRequest, buildSearchRequest } from './queries';
@@ -71,13 +78,17 @@ export class GhClient {
   }
 
   /** 詳細パネルで選び直す時の、ラベルと人の候補 */
-  async fetchRepoOptions(_host: string, _repository: string): Promise<RepoOptions> {
-    throw new Error('not implemented');
+  async fetchRepoOptions(host: string, repository: string): Promise<RepoOptions> {
+    return parseRepoOptions(await this.graphql(host, buildRepoOptionsRequest(repository)));
   }
 
   /** GraphQL の変更（mutation）を送る。エラーがあれば GhError にする */
-  async mutate(_host: string, _request: GraphQLRequest): Promise<void> {
-    throw new Error('not implemented');
+  async mutate(host: string, request: GraphQLRequest): Promise<void> {
+    const stdout = await this.graphql(host, request);
+    const errors = graphQLErrors(stdout);
+    if (errors.length > 0) {
+      throw new GhError(classifyGhFailure(errors.join('\n')), errors.join('\n'));
+    }
   }
 
   /** コメントやマージなど、GitHub を変える gh コマンドを動かす */
@@ -116,6 +127,28 @@ export class GhClient {
       throw new GhError(classifyGhFailure(message), message);
     }
     return result.stdout;
+  }
+}
+
+/** GraphQL の応答の errors にあるメッセージ */
+function graphQLErrors(stdout: string): string[] {
+  try {
+    const json: unknown = JSON.parse(stdout);
+    if (
+      typeof json !== 'object' ||
+      json === null ||
+      !('errors' in json) ||
+      !Array.isArray(json.errors)
+    ) {
+      return [];
+    }
+    return json.errors.map((error: unknown) =>
+      typeof error === 'object' && error !== null && 'message' in error
+        ? String(error.message)
+        : String(error)
+    );
+  } catch {
+    return [];
   }
 }
 

@@ -109,13 +109,11 @@ async function selectScope(controller: DashboardController): Promise<void> {
       description: vscode.l10n.t('Shows all repositories when no repository folder is open'),
     },
     { mode: 'all', label: vscode.l10n.t('All Repositories') },
-  ].map(
-    (pick): ScopePick => ({
-      ...pick,
-      mode: pick.mode as ScopeMode,
-      label: (pick.mode === current ? '$(check) ' : '$(blank) ') + pick.label,
-    })
-  );
+  ].map((pick): ScopePick => ({
+    ...pick,
+    mode: pick.mode as ScopeMode,
+    label: (pick.mode === current ? '$(check) ' : '$(blank) ') + pick.label,
+  }));
   const picked = await vscode.window.showQuickPick(picks, {
     placeHolder: vscode.l10n.t('Select which repositories to list'),
   });

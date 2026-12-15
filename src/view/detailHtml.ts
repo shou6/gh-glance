@@ -94,6 +94,12 @@ section > h2 { margin: 0 0 8px; font-size: 1.05em; font-weight: 600; display: fl
 .event .text > div > :first-child { margin-top: 4px; }
 .event .text > div > :last-child { margin-bottom: 0; }
 .empty { color: var(--vscode-descriptionForeground); }
+.thread-reply { display: flex; flex-direction: column; gap: 8px; padding: 10px 16px 12px; border-top: 1px solid var(--vscode-panel-border); }
+.thread-reply textarea { min-height: 56px; }
+.buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.fact .label { display: flex; align-items: center; gap: 4px; }
+button.small { height: 22px; padding: 0 6px; color: var(--vscode-textLink-foreground); }
+.title-edit { margin-left: 4px; vertical-align: middle; }
 .reply { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--vscode-panel-border); border-radius: 6px; }
 .reply label { font-weight: 600; }
 .reply .buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
@@ -136,7 +142,12 @@ const vscode = acquireVsCodeApi();
 const textarea = document.getElementById('body');
 for (const button of document.querySelectorAll('button[data-action]')) {
   button.addEventListener('click', () => {
-    vscode.postMessage({ action: button.dataset.action, body: textarea ? textarea.value : '' });
+    const thread = button.dataset.thread;
+    // スレッドのボタンは、そのスレッドの入力欄の文字を送る
+    const input = thread
+      ? [...document.querySelectorAll('textarea[data-thread-body]')].find((t) => t.dataset.threadBody === thread)
+      : textarea;
+    vscode.postMessage({ action: button.dataset.action, body: input ? input.value : '', thread });
   });
 }
 window.addEventListener('message', (event) => {
@@ -200,11 +211,12 @@ function icon(name: keyof typeof ICONS, size = 14, className = ''): string {
 function button(
   action: string,
   label: string,
-  options: { className?: string; icon?: keyof typeof ICONS } = {}
+  options: { className?: string; icon?: keyof typeof ICONS; thread?: string } = {}
 ): string {
   const className = options.className ? ` class="${options.className}"` : '';
+  const thread = options.thread ? ` data-thread="${escapeHtml(options.thread)}"` : '';
   const prefix = options.icon ? icon(options.icon) : '';
-  return `<button data-action="${action}"${className}>${prefix}${escapeHtml(label)}</button>`;
+  return `<button data-action="${action}"${className}${thread}>${prefix}${escapeHtml(label)}</button>`;
 }
 
 /** 頭文字の丸の色の数。CSP でインラインの style を止めているので、色はクラスで付ける */
@@ -270,7 +282,12 @@ function bodyCard(t: Translate, detail: ItemDetail, now: Date): string {
   )}</strong><span>${when(t, detail.createdAt, now)}</span></div><div class="card-body">${body}</div></div>`;
 }
 
-function threadsSection(t: Translate, threads: DetailThread[], now: Date): string {
+function threadsSection(
+  t: Translate,
+  threads: DetailThread[],
+  actions: PanelActions,
+  now: Date
+): string {
   if (threads.length === 0) {
     return '';
   }
@@ -290,7 +307,19 @@ function threadsSection(t: Translate, threads: DetailThread[], now: Date): strin
             )}</strong>${when(t, c.createdAt, now)}</div>${c.bodyHtml}</div></div>`
         )
         .join('');
-      return `<div class="card"><div class="card-header">${icon('file', 13)}<code class="path">${location}</code>${outdated}</div>${comments}</div>`;
+      const reply =
+        actions.reviewThreads && thread.id !== ''
+          ? `<div class="thread-reply"><textarea data-thread-body="${escapeHtml(
+              thread.id
+            )}" aria-label="${escapeHtml(t('Reply'))}" placeholder="${escapeHtml(
+              t('Reply...')
+            )}"></textarea><div class="buttons">${[
+              button('resolveThread', t('Resolve'), { thread: thread.id }),
+              button('replyAndResolve', t('Reply and Resolve'), { thread: thread.id }),
+              button('replyThread', t('Reply'), { className: 'primary', thread: thread.id }),
+            ].join('')}</div></div>`
+          : '';
+      return `<div class="card"><div class="card-header">${icon('file', 13)}<code class="path">${location}</code>${outdated}</div>${comments}${reply}</div>`;
     })
     .join('');
   return `<section><h2>${escapeHtml(t('Unresolved Review Comments'))} <span class="count">${
@@ -299,8 +328,7 @@ function threadsSection(t: Translate, threads: DetailThread[], now: Date): strin
 }
 
 type TimelineEntry =
-  | { kind: 'comment'; entry: DetailComment }
-  | { kind: 'review'; entry: DetailReview };
+  { kind: 'comment'; entry: DetailComment } | { kind: 'review'; entry: DetailReview };
 
 function timelineSection(t: Translate, detail: ItemDetail, now: Date): string {
   const entries: TimelineEntry[] = [
@@ -423,9 +451,16 @@ function railSection(t: Translate, detail: ItemDetail, actions: PanelActions): s
       })
     );
   }
+  if (actions.titleAndDraft && isPr && isOpen) {
+    buttons.push(
+      detail.isDraft
+        ? button('markReady', t('Ready for Review'), { className: 'outline' })
+        : button('convertToDraft', t('Convert to Draft'), { className: 'outline' })
+    );
+  }
   if (actions.review && isPr && isOpen && detail.viewerDidAuthor) {
     buttons.push(
-      `<span class="note">${escapeHtml(t('You cannot review your own pull request.'))}</span>`
+      `<span class="note">${escapeHtml(t('You cannot approve or request changes on your own pull request.'))}</span>`
     );
   }
   const status =
@@ -434,14 +469,29 @@ function railSection(t: Translate, detail: ItemDetail, actions: PanelActions): s
       : `<div class="status">${rows.join('')}${
           buttons.length ? `<div class="status-actions">${buttons.join('')}</div>` : ''
         }</div>`;
-  const labels = detail.labels.length
-    ? detail.labels.map((label) => `<span class="label-chip">${escapeHtml(label)}</span>`).join('')
-    : escapeHtml(t('None'));
-  const facts = `<div class="facts"><div class="fact"><span class="label">${escapeHtml(
-    t('Labels')
-  )}</span><span class="value">${labels}</span></div><div class="fact"><span class="label">${escapeHtml(
-    t('Repository')
-  )}</span><span class="value">${escapeHtml(detail.repository)}</span></div></div>`;
+  const chips = (values: string[]) =>
+    values.length
+      ? values.map((value) => `<span class="label-chip">${escapeHtml(value)}</span>`).join('')
+      : escapeHtml(t('None'));
+  const fact = (label: string, value: string, edit?: string) =>
+    `<div class="fact"><span class="label">${escapeHtml(label)}${
+      edit ? button(edit, t('Edit'), { className: 'small' }) : ''
+    }</span><span class="value">${value}</span></div>`;
+  const factRows = [
+    fact(t('Labels'), chips(detail.labels), actions.labels ? 'editLabels' : undefined),
+    fact(t('Assignees'), chips(detail.assignees), actions.assignees ? 'editAssignees' : undefined),
+  ];
+  if (isPr) {
+    factRows.push(
+      fact(
+        t('Reviewers'),
+        chips(detail.reviewRequests),
+        actions.reviewers && isOpen ? 'editReviewers' : undefined
+      )
+    );
+  }
+  factRows.push(fact(t('Repository'), escapeHtml(detail.repository)));
+  const facts = `<div class="facts">${factRows.join('')}</div>`;
   return `<aside class="rail">${status}${facts}</aside>`;
 }
 
@@ -451,6 +501,9 @@ function replySection(t: Translate, detail: ItemDetail, actions: PanelActions): 
   const buttons = [
     ...(canReview
       ? [button('requestChanges', t('Request Changes')), button('approve', t('Approve'))]
+      : []),
+    ...(actions.review && isPr && detail.state === 'OPEN'
+      ? [button('reviewComment', t('Comment as Review'))]
       : []),
     ...(actions.comment ? [button('comment', t('Comment'), { className: 'primary' })] : []),
   ];
@@ -501,13 +554,17 @@ export function renderDetailHtml(
   }
 
   const content = `<header class="header">
-<div class="title-row"><h1>${escapeHtml(detail.title)} <span class="number">#${detail.number}</span></h1><div class="toolbar">${toolbar.join('')}</div></div>
+<div class="title-row"><h1>${escapeHtml(detail.title)} <span class="number">#${detail.number}</span>${
+    actions.titleAndDraft
+      ? button('editTitle', t('Edit Title'), { className: 'small title-edit' })
+      : ''
+  }</h1><div class="toolbar">${toolbar.join('')}</div></div>
 <div class="meta">${meta.join('')}</div>
 </header>
 <div class="layout">
 <main class="main">
 ${bodyCard(t, detail, context.now)}
-${isPr ? threadsSection(t, detail.unresolvedThreads, context.now) : ''}
+${isPr ? threadsSection(t, detail.unresolvedThreads, actions, context.now) : ''}
 ${timelineSection(t, detail, context.now)}
 ${replySection(t, detail, actions)}
 </main>
