@@ -170,12 +170,13 @@
   "Comment as Review": "レビューとしてコメント",
   "Ready for Review": "レビュー可能にする",
   "Convert to Draft": "ドラフトに戻す",
-  "Edit": "編集",
   "Assignees": "担当者",
   "Reviewers": "レビュアー",
   "Edit Title": "タイトルを編集",
   "Select labels": "ラベルを選んでください",
   "Select assignees": "担当者を選んでください",
   "Select reviewers": "レビュアーを選んでください",
-  "Edit the title of {0}#{1}": "{0}#{1} のタイトル"
+  "Edit the title of {0}#{1}": "{0}#{1} のタイトル",
+  "Edit {0}": "{0}を編集",
+  "{0} resolved review comments": "解決済みのレビューコメント {0} 件"
 }

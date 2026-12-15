@@ -98,7 +98,9 @@ const QUERY = `query($url: URI!) {
       reviewRequests(first: 20) {
         nodes { requestedReviewer { __typename ... on User { login } ... on Team { combinedSlug } } }
       }
-      reviews(last: 30) { nodes { state ${COMMENT_FIELDS} } }
+      reviews(last: 30) {
+        nodes { state ${COMMENT_FIELDS} comments(first: 30) { nodes { path line originalLine bodyHTML } } }
+      }
       reviewThreads(first: 50) {
         nodes {
           id isResolved isOutdated path line
@@ -160,26 +162,45 @@ function comments(value: unknown): DetailComment[] {
   });
 }
 
+/** レビューで付けた行へのコメント。古くなった行は元の行番号を使う */
+function lineComments(value: unknown): ReviewLineComment[] {
+  return nodes(value).flatMap((node) => {
+    if (!isObject(node)) {
+      return [];
+    }
+    const line = num(node.line) || num(node.originalLine);
+    return [
+      { path: str(node.path), line: line > 0 ? line : undefined, bodyHtml: str(node.bodyHTML) },
+    ];
+  });
+}
+
+/** 本文か行へのコメントがあるレビュー。どちらも無い承認などは出さない */
 function reviews(value: unknown): DetailReview[] {
   return nodes(value).flatMap((node) => {
     const parsed = comment(node);
-    return parsed && isObject(node) && parsed.bodyHtml.trim() !== ''
+    if (!parsed || !isObject(node)) {
+      return [];
+    }
+    const lines = lineComments(node.comments);
+    return parsed.bodyHtml.trim() !== '' || lines.length > 0
       ? [
           {
             author: parsed.author,
             state: str(node.state),
             createdAt: parsed.createdAt,
             bodyHtml: parsed.bodyHtml,
-            comments: [],
+            comments: lines,
           },
         ]
       : [];
   });
 }
 
-function unresolvedThreads(value: unknown): DetailThread[] {
+/** resolved が true なら解決済みの、false なら未解決のスレッド */
+function threads(value: unknown, resolved: boolean): DetailThread[] {
   return nodes(value).flatMap((thread) => {
-    if (!isObject(thread) || thread.isResolved !== false) {
+    if (!isObject(thread) || thread.isResolved !== resolved) {
       return [];
     }
     const line = num(thread.line);
@@ -327,7 +348,8 @@ export function parseItemDetail(body: string): ItemDetail {
     }
     detail.reviewRequests = reviewRequests(resource.reviewRequests);
     detail.reviews = reviews(resource.reviews);
-    detail.unresolvedThreads = unresolvedThreads(resource.reviewThreads);
+    detail.unresolvedThreads = threads(resource.reviewThreads, false);
+    detail.resolvedThreads = threads(resource.reviewThreads, true);
     detail.checks = checks(resource.commits);
   }
   return detail;

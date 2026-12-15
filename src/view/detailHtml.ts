@@ -4,6 +4,7 @@ import type {
   DetailReview,
   DetailThread,
   ItemDetail,
+  ReviewLineComment,
 } from '../github/itemDetail';
 import { Translate, formatRelativeTime, reviewText } from './presentation';
 
@@ -60,7 +61,7 @@ h1 .number { color: var(--vscode-descriptionForeground); font-weight: 400; }
 .pill-merged { background: #8957e5; }
 .layout { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px 32px; padding: 20px 28px 40px; }
 .main { flex: 999 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
-.rail { flex: 1 1 260px; max-width: 100%; display: flex; flex-direction: column; gap: 16px; }
+.rail { flex: 1 1 260px; min-width: 0; max-width: 100%; display: flex; flex-direction: column; gap: 16px; }
 section > h2 { margin: 0 0 8px; font-size: 1.05em; font-weight: 600; display: flex; align-items: center; gap: 8px; }
 .count { padding: 0 7px; border-radius: 999px; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); font-size: 0.85em; font-weight: 400; }
 .card { border: 1px solid var(--vscode-panel-border); border-radius: 6px; overflow: hidden; }
@@ -97,9 +98,16 @@ section > h2 { margin: 0 0 8px; font-size: 1.05em; font-weight: 600; display: fl
 .thread-reply { display: flex; flex-direction: column; gap: 8px; padding: 10px 16px 12px; border-top: 1px solid var(--vscode-panel-border); }
 .thread-reply textarea { min-height: 56px; }
 .buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
-.fact .label { display: flex; align-items: center; gap: 4px; }
-button.small { height: 22px; padding: 0 6px; color: var(--vscode-textLink-foreground); }
-.title-edit { margin-left: 4px; vertical-align: middle; }
+button.icon-only { width: 24px; height: 24px; padding: 0; color: var(--vscode-descriptionForeground); }
+button.icon-only:hover { color: var(--vscode-foreground); }
+.title-edit { margin-left: 2px; vertical-align: middle; }
+details.resolved { margin-top: 12px; }
+details.resolved > summary { cursor: pointer; color: var(--vscode-descriptionForeground); padding: 4px 0; }
+details.resolved > .card { margin-top: 8px; opacity: 0.85; }
+.line-comments { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.line-comment { border: 1px solid var(--vscode-panel-border); border-radius: 6px; overflow: hidden; }
+.line-comment .path { display: block; padding: 4px 10px; background: var(--vscode-editorWidget-background); border-bottom: 1px solid var(--vscode-panel-border); color: var(--vscode-textPreformat-foreground); overflow-wrap: anywhere; }
+.line-comment .body { padding: 0 10px; overflow-wrap: anywhere; }
 .reply { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--vscode-panel-border); border-radius: 6px; }
 .reply label { font-weight: 600; }
 .reply .buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
@@ -117,10 +125,11 @@ textarea:focus { outline: 1px solid var(--vscode-focusBorder); outline-offset: -
 .status-actions { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; background: var(--vscode-editorWidget-background); }
 .note { color: var(--vscode-descriptionForeground); font-size: 0.92em; }
 .facts { border-top: 1px solid var(--vscode-panel-border); }
-.fact { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--vscode-panel-border); }
-.fact .label { color: var(--vscode-descriptionForeground); }
-.fact .value { text-align: right; overflow-wrap: anywhere; }
-.label-chip { display: inline-block; margin: 0 0 2px 4px; padding: 0 8px; border-radius: 999px; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); font-size: 0.9em; }
+.fact { display: flex; flex-direction: column; gap: 4px; padding: 8px 0; border-bottom: 1px solid var(--vscode-panel-border); min-width: 0; }
+.fact-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; }
+.fact-head .label { color: var(--vscode-descriptionForeground); font-weight: 600; white-space: nowrap; }
+.fact .value { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.label-chip { display: inline-block; max-width: 100%; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 8px; border-radius: 999px; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); font-size: 0.9em; }
 .icon-failure { color: var(--vscode-charts-red); }
 .icon-pending { color: var(--vscode-charts-yellow); }
 .icon-success { color: var(--vscode-charts-green); }
@@ -199,6 +208,8 @@ const ICONS = {
   pending: '<circle cx="8" cy="8" r="6.5"/><path d="M8 4.5V8l2.5 1.5"/>',
   success: '<circle cx="8" cy="8" r="6.5"/><path d="M5 8.2l2 2 4-4.2"/>',
   neutral: '<circle cx="8" cy="8" r="6.5"/><path d="M5 8h6"/>',
+  pencil: '<path d="M10.5 2.5l3 3L6 13H3v-3z"/><path d="M9 4l3 3"/>',
+  gear: '<circle cx="8" cy="8" r="2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/>',
   file: '<path d="M3.5 1.5h6l3 3v10h-9z"/><path d="M9.5 1.5v3h3"/>',
 };
 
@@ -211,8 +222,18 @@ function icon(name: keyof typeof ICONS, size = 14, className = ''): string {
 function button(
   action: string,
   label: string,
-  options: { className?: string; icon?: keyof typeof ICONS; thread?: string } = {}
+  options: {
+    className?: string;
+    icon?: keyof typeof ICONS;
+    thread?: string;
+    iconOnly?: boolean;
+  } = {}
 ): string {
+  if (options.iconOnly && options.icon) {
+    const name = escapeHtml(label);
+    const classes = ['icon-only', options.className ?? ''].join(' ').trim();
+    return `<button data-action="${action}" class="${classes}" aria-label="${name}" title="${name}">${icon(options.icon)}</button>`;
+  }
   const className = options.className ? ` class="${options.className}"` : '';
   const thread = options.thread ? ` data-thread="${escapeHtml(options.thread)}"` : '';
   const prefix = options.icon ? icon(options.icon) : '';
@@ -284,51 +305,76 @@ function bodyCard(t: Translate, detail: ItemDetail, now: Date): string {
 
 function threadsSection(
   t: Translate,
-  threads: DetailThread[],
+  unresolved: DetailThread[],
+  resolved: DetailThread[],
   actions: PanelActions,
   now: Date
 ): string {
-  if (threads.length === 0) {
+  if (unresolved.length + resolved.length === 0) {
     return '';
   }
-  const cards = threads
-    .map((thread) => {
-      const location = escapeHtml(
-        thread.path + (thread.line === undefined ? '' : ':' + thread.line)
-      );
-      const outdated = thread.isOutdated
-        ? ` <span class="tag">${escapeHtml(t('Outdated'))}</span>`
-        : '';
-      const comments = thread.comments
-        .map(
-          (c) =>
-            `<div class="thread-comment">${avatar(c.author)}<div class="text"><div class="who"><strong>${escapeHtml(
-              c.author ?? 'ghost'
-            )}</strong>${when(t, c.createdAt, now)}</div>${c.bodyHtml}</div></div>`
-        )
-        .join('');
-      const reply =
-        actions.reviewThreads && thread.id !== ''
-          ? `<div class="thread-reply"><textarea data-thread-body="${escapeHtml(
-              thread.id
-            )}" aria-label="${escapeHtml(t('Reply'))}" placeholder="${escapeHtml(
-              t('Reply...')
-            )}"></textarea><div class="buttons">${[
-              button('resolveThread', t('Resolve'), { thread: thread.id }),
-              button('replyAndResolve', t('Reply and Resolve'), { thread: thread.id }),
-              button('replyThread', t('Reply'), { className: 'primary', thread: thread.id }),
-            ].join('')}</div></div>`
+  // 解決済みのスレッドは返信の欄を付けず、折りたたんでおく
+  const cardsOf = (threads: DetailThread[], replyable: boolean) =>
+    threads
+      .map((thread) => {
+        const location = escapeHtml(
+          thread.path + (thread.line === undefined ? '' : ':' + thread.line)
+        );
+        const outdated = thread.isOutdated
+          ? ` <span class="tag">${escapeHtml(t('Outdated'))}</span>`
           : '';
-      return `<div class="card"><div class="card-header">${icon('file', 13)}<code class="path">${location}</code>${outdated}</div>${comments}${reply}</div>`;
-    })
-    .join('');
-  return `<section><h2>${escapeHtml(t('Unresolved Review Comments'))} <span class="count">${
-    threads.length
-  }</span></h2>${cards}</section>`;
+        const comments = thread.comments
+          .map(
+            (c) =>
+              `<div class="thread-comment">${avatar(c.author)}<div class="text"><div class="who"><strong>${escapeHtml(
+                c.author ?? 'ghost'
+              )}</strong>${when(t, c.createdAt, now)}</div>${c.bodyHtml}</div></div>`
+          )
+          .join('');
+        const reply =
+          replyable && actions.reviewThreads && thread.id !== ''
+            ? `<div class="thread-reply"><textarea data-thread-body="${escapeHtml(
+                thread.id
+              )}" aria-label="${escapeHtml(t('Reply'))}" placeholder="${escapeHtml(
+                t('Reply...')
+              )}"></textarea><div class="buttons">${[
+                button('resolveThread', t('Resolve'), { thread: thread.id }),
+                button('replyAndResolve', t('Reply and Resolve'), { thread: thread.id }),
+                button('replyThread', t('Reply'), { className: 'primary', thread: thread.id }),
+              ].join('')}</div></div>`
+            : '';
+        return `<div class="card"><div class="card-header">${icon('file', 13)}<code class="path">${location}</code>${outdated}</div>${comments}${reply}</div>`;
+      })
+      .join('');
+  const open = unresolved.length
+    ? `<h2>${escapeHtml(t('Unresolved Review Comments'))} <span class="count">${
+        unresolved.length
+      }</span></h2>${cardsOf(unresolved, true)}`
+    : '';
+  const closed = resolved.length
+    ? `<details class="resolved"><summary>${escapeHtml(
+        t('{0} resolved review comments', resolved.length)
+      )}</summary>${cardsOf(resolved, false)}</details>`
+    : '';
+  return `<section>${open}${closed}</section>`;
 }
 
 type TimelineEntry =
   { kind: 'comment'; entry: DetailComment } | { kind: 'review'; entry: DetailReview };
+
+function lineCommentsHtml(comments: ReviewLineComment[]): string {
+  if (comments.length === 0) {
+    return '';
+  }
+  return `<div class="line-comments">${comments
+    .map(
+      (c) =>
+        `<div class="line-comment"><code class="path">${escapeHtml(
+          c.path + (c.line === undefined ? '' : ':' + c.line)
+        )}</code><div class="body">${c.bodyHtml}</div></div>`
+    )
+    .join('')}</div>`;
+}
 
 function timelineSection(t: Translate, detail: ItemDetail, now: Date): string {
   const entries: TimelineEntry[] = [
@@ -344,7 +390,9 @@ function timelineSection(t: Translate, detail: ItemDetail, now: Date): string {
               : '';
           return `<div class="event">${avatar(entry.author)}<div class="text"><div class="who"><strong>${escapeHtml(
             entry.author ?? 'ghost'
-          )}</strong>${tag}${when(t, entry.createdAt, now)}</div><div>${entry.bodyHtml}</div></div></div>`;
+          )}</strong>${tag}${when(t, entry.createdAt, now)}</div><div>${entry.bodyHtml}</div>${
+            kind === 'review' ? lineCommentsHtml((entry as DetailReview).comments) : ''
+          }</div></div>`;
         })
         .join('')
     : `<p class="empty">${escapeHtml(t('No comments yet.'))}</p>`;
@@ -474,9 +522,9 @@ function railSection(t: Translate, detail: ItemDetail, actions: PanelActions): s
       ? values.map((value) => `<span class="label-chip">${escapeHtml(value)}</span>`).join('')
       : escapeHtml(t('None'));
   const fact = (label: string, value: string, edit?: string) =>
-    `<div class="fact"><span class="label">${escapeHtml(label)}${
-      edit ? button(edit, t('Edit'), { className: 'small' }) : ''
-    }</span><span class="value">${value}</span></div>`;
+    `<div class="fact"><div class="fact-head"><span class="label">${escapeHtml(label)}</span>${
+      edit ? button(edit, t('Edit {0}', label), { icon: 'gear', iconOnly: true }) : ''
+    }</div><div class="value">${value}</div></div>`;
   const factRows = [
     fact(t('Labels'), chips(detail.labels), actions.labels ? 'editLabels' : undefined),
     fact(t('Assignees'), chips(detail.assignees), actions.assignees ? 'editAssignees' : undefined),
@@ -556,7 +604,11 @@ export function renderDetailHtml(
   const content = `<header class="header">
 <div class="title-row"><h1>${escapeHtml(detail.title)} <span class="number">#${detail.number}</span>${
     actions.titleAndDraft
-      ? button('editTitle', t('Edit Title'), { className: 'small title-edit' })
+      ? button('editTitle', t('Edit Title'), {
+          className: 'title-edit',
+          icon: 'pencil',
+          iconOnly: true,
+        })
       : ''
   }</h1><div class="toolbar">${toolbar.join('')}</div></div>
 <div class="meta">${meta.join('')}</div>
@@ -564,7 +616,7 @@ export function renderDetailHtml(
 <div class="layout">
 <main class="main">
 ${bodyCard(t, detail, context.now)}
-${isPr ? threadsSection(t, detail.unresolvedThreads, actions, context.now) : ''}
+${isPr ? threadsSection(t, detail.unresolvedThreads, detail.resolvedThreads, actions, context.now) : ''}
 ${timelineSection(t, detail, context.now)}
 ${replySection(t, detail, actions)}
 </main>
