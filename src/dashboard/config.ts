@@ -45,6 +45,11 @@ export function readPanelActions(): PanelActions {
     review: config.get<boolean>('review', false),
     merge: config.get<boolean>('merge', false),
     closeReopen: config.get<boolean>('closeReopen', false),
+    labels: false,
+    reviewers: false,
+    assignees: false,
+    titleAndDraft: false,
+    reviewThreads: false,
   };
 }
 

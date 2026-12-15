@@ -11,8 +11,36 @@ const context = {
   cspSource: 'vscode-resource:',
   now: new Date('2026-12-15T12:00:00Z'),
 };
-const NONE: PanelActions = { comment: false, review: false, merge: false, closeReopen: false };
-const ALL: PanelActions = { comment: true, review: true, merge: true, closeReopen: true };
+const NONE: PanelActions = {
+  comment: false,
+  review: false,
+  merge: false,
+  closeReopen: false,
+  labels: false,
+  reviewers: false,
+  assignees: false,
+  titleAndDraft: false,
+  reviewThreads: false,
+};
+const ALL: PanelActions = {
+  comment: true,
+  review: true,
+  merge: true,
+  closeReopen: true,
+  labels: true,
+  reviewers: true,
+  assignees: true,
+  titleAndDraft: true,
+  reviewThreads: true,
+};
+
+const THREAD = {
+  id: 'PRRT_1',
+  path: 'src/a.ts',
+  line: 10,
+  isOutdated: false,
+  comments: [{ author: 'carol', createdAt: '2026-12-02T00:00:00Z', bodyHtml: '<p>Here</p>' }],
+};
 
 function detail(overrides: Partial<ItemDetail> = {}): ItemDetail {
   return {
@@ -26,6 +54,8 @@ function detail(overrides: Partial<ItemDetail> = {}): ItemDetail {
     createdAt: '2026-12-01T00:00:00Z',
     bodyHtml: '<p>Body <strong>here</strong></p>',
     labels: [],
+    assignees: [],
+    reviewRequests: [],
     viewerDidAuthor: false,
     isDraft: false,
     comments: [],
@@ -131,6 +161,7 @@ suite('renderDetailHtml', () => {
         checks: [{ name: 'unit-test', state: 'failure', url: 'https://ci/1' }],
         unresolvedThreads: [
           {
+            id: 'PRRT_1',
             path: 'src/a.ts',
             line: 10,
             isOutdated: false,
@@ -163,6 +194,83 @@ suite('renderDetailHtml', () => {
       '<p>Hi</p>',
     ]) {
       assert.ok(html.includes(text), text);
+    }
+  });
+});
+
+suite('renderDetailHtml の編集とスレッド', () => {
+  test('すべてオンにすると、ほかの人の開いた PR に編集、スレッドへの返信と解決、レビューのコメントを出す', () => {
+    const html = renderDetailHtml(t, detail({ unresolvedThreads: [THREAD] }), ALL, context);
+    const actions = actionsIn(html);
+    for (const action of [
+      'editLabels',
+      'editAssignees',
+      'editReviewers',
+      'editTitle',
+      'convertToDraft',
+      'replyThread',
+      'resolveThread',
+      'reviewComment',
+    ]) {
+      assert.ok(actions.includes(action), action);
+    }
+    assert.ok(!actions.includes('markReady'));
+    assert.match(html, /data-thread="PRRT_1"/);
+  });
+
+  test('操作をすべてオフにすると、編集とスレッドの操作を出さない', () => {
+    const actions = actionsIn(
+      renderDetailHtml(t, detail({ unresolvedThreads: [THREAD] }), NONE, context)
+    );
+    for (const action of [
+      'editLabels',
+      'editTitle',
+      'replyThread',
+      'resolveThread',
+      'reviewComment',
+    ]) {
+      assert.ok(!actions.includes(action), action);
+    }
+  });
+
+  test('ドラフトの PR はレビュー可能にするボタンを出す', () => {
+    const actions = actionsIn(renderDetailHtml(t, detail({ isDraft: true }), ALL, context));
+    assert.ok(actions.includes('markReady'));
+    assert.ok(!actions.includes('convertToDraft'));
+  });
+
+  test('自分の PR でもレビューとしてのコメントは出す', () => {
+    const actions = actionsIn(renderDetailHtml(t, detail({ viewerDidAuthor: true }), ALL, context));
+    assert.ok(actions.includes('reviewComment'));
+    assert.ok(!actions.includes('approve'));
+  });
+
+  test('Issue はレビュアーとドラフトを出さない', () => {
+    const actions = actionsIn(
+      renderDetailHtml(
+        t,
+        detail({ kind: 'issue', url: 'https://github.com/acme/web/issues/5' }),
+        ALL,
+        context
+      )
+    );
+    for (const action of ['editLabels', 'editAssignees', 'editTitle']) {
+      assert.ok(actions.includes(action), action);
+    }
+    for (const action of ['editReviewers', 'markReady', 'convertToDraft', 'reviewComment']) {
+      assert.ok(!actions.includes(action), action);
+    }
+  });
+
+  test('担当者とレビュー依頼中の人を出す', () => {
+    const html = renderDetailHtml(
+      t,
+      detail({ assignees: ['alice'], reviewRequests: ['erin', 'acme/core'] }),
+      NONE,
+      context
+    );
+    for (const name of ['alice', 'erin', 'acme/core']) {
+      assert.ok(html.includes(name), name);
     }
   });
 });

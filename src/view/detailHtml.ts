@@ -13,6 +13,11 @@ export interface PanelActions {
   review: boolean;
   merge: boolean;
   closeReopen: boolean;
+  labels: boolean;
+  reviewers: boolean;
+  assignees: boolean;
+  titleAndDraft: boolean;
+  reviewThreads: boolean;
 }
 
 /** webview の HTML に要る値 */
@@ -294,7 +299,8 @@ function threadsSection(t: Translate, threads: DetailThread[], now: Date): strin
 }
 
 type TimelineEntry =
-  { kind: 'comment'; entry: DetailComment } | { kind: 'review'; entry: DetailReview };
+  | { kind: 'comment'; entry: DetailComment }
+  | { kind: 'review'; entry: DetailReview };
 
 function timelineSection(t: Translate, detail: ItemDetail, now: Date): string {
   const entries: TimelineEntry[] = [

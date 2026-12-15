@@ -1,5 +1,10 @@
 import * as assert from 'assert';
-import { buildItemDetailRequest, parseItemDetail } from '../../github/itemDetail';
+import {
+  buildItemDetailRequest,
+  buildRepoOptionsRequest,
+  parseItemDetail,
+  parseRepoOptions,
+} from '../../github/itemDetail';
 
 function response(resource: unknown): string {
   return JSON.stringify({ data: { resource } });
@@ -17,6 +22,7 @@ const issueNode = {
   viewerDidAuthor: true,
   repository: { nameWithOwner: 'acme/web' },
   labels: { nodes: [{ name: 'bug' }] },
+  assignees: { nodes: [{ login: 'alice' }, { login: 'bob' }] },
   comments: {
     nodes: [
       {
@@ -54,6 +60,8 @@ suite('parseItemDetail', () => {
       createdAt: '2026-12-01T00:00:00Z',
       bodyHtml: '<p>Steps</p>',
       labels: ['bug'],
+      assignees: ['alice', 'bob'],
+      reviewRequests: [],
       viewerDidAuthor: true,
       isDraft: false,
       comments: [
@@ -79,6 +87,13 @@ suite('parseItemDetail', () => {
         baseRefName: 'main',
         reviewDecision: 'CHANGES_REQUESTED',
         mergeable: 'CONFLICTING',
+        reviewRequests: {
+          nodes: [
+            { requestedReviewer: { __typename: 'User', login: 'erin' } },
+            { requestedReviewer: { __typename: 'Team', combinedSlug: 'acme/core' } },
+            { requestedReviewer: null },
+          ],
+        },
         reviews: {
           nodes: [
             {
@@ -93,6 +108,7 @@ suite('parseItemDetail', () => {
         reviewThreads: {
           nodes: [
             {
+              id: 'PRRT_1',
               isResolved: false,
               isOutdated: true,
               path: 'src/a.ts',
@@ -173,8 +189,10 @@ suite('parseItemDetail', () => {
         bodyHtml: '<p>Fix it</p>',
       },
     ]);
+    assert.deepStrictEqual(detail.reviewRequests, ['erin', 'acme/core']);
     assert.deepStrictEqual(detail.unresolvedThreads, [
       {
+        id: 'PRRT_1',
         path: 'src/a.ts',
         line: 10,
         isOutdated: true,
@@ -193,5 +211,32 @@ suite('parseItemDetail', () => {
 
   test('見つからない時は例外にする', () => {
     assert.throws(() => parseItemDetail(response(null)));
+  });
+});
+
+suite('buildRepoOptionsRequest', () => {
+  test('リポジトリのラベルと、割り当てられる人を取る。名前は変数で渡す', () => {
+    const request = buildRepoOptionsRequest('acme/web');
+    assert.deepStrictEqual(request.variables, { owner: 'acme', name: 'web' });
+    assert.match(request.query, /labels\(/);
+    assert.match(request.query, /assignableUsers\(/);
+    assert.ok(!request.query.includes('acme'));
+  });
+});
+
+suite('parseRepoOptions', () => {
+  test('ラベルの名前とユーザー名を読む', () => {
+    const body = JSON.stringify({
+      data: {
+        repository: {
+          labels: { nodes: [{ name: 'bug' }, { name: 'docs' }] },
+          assignableUsers: { nodes: [{ login: 'alice' }, { login: 'bob' }] },
+        },
+      },
+    });
+    assert.deepStrictEqual(parseRepoOptions(body), {
+      labels: ['bug', 'docs'],
+      users: ['alice', 'bob'],
+    });
   });
 });

@@ -1,6 +1,16 @@
+import type { GraphQLRequest } from './queries';
+
 /** 詳細パネルからできる操作 */
 export type ItemAction =
-  'comment' | 'approve' | 'requestChanges' | 'merge' | 'squash' | 'rebase' | 'close' | 'reopen';
+  | 'comment'
+  | 'reviewComment'
+  | 'approve'
+  | 'requestChanges'
+  | 'merge'
+  | 'squash'
+  | 'rebase'
+  | 'close'
+  | 'reopen';
 
 /** 操作の対象 */
 export interface ActionTarget {
@@ -36,4 +46,36 @@ export function buildActionArgs(
     case 'reopen':
       return [command, action, target.url];
   }
+}
+
+/** 選び直して変える項目 */
+export type EditField = 'labels' | 'assignees' | 'reviewers';
+
+export function buildEditArgs(
+  _target: ActionTarget,
+  _field: EditField,
+  _current: string[],
+  _selected: string[]
+): string[] | undefined {
+  throw new Error('not implemented');
+}
+
+export function buildTitleArgs(
+  _target: ActionTarget,
+  _current: string,
+  _title: string
+): string[] | undefined {
+  throw new Error('not implemented');
+}
+
+export function buildDraftArgs(_target: ActionTarget, _toDraft: boolean): string[] | undefined {
+  throw new Error('not implemented');
+}
+
+export function buildThreadReplyRequest(_threadId: string, _body: string): GraphQLRequest {
+  throw new Error('not implemented');
+}
+
+export function buildResolveThreadRequest(_threadId: string): GraphQLRequest {
+  throw new Error('not implemented');
 }

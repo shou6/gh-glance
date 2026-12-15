@@ -205,3 +205,45 @@ suite('GhClient.runAction', () => {
     );
   });
 });
+
+suite('GhClient.fetchRepoOptions', () => {
+  test('リポジトリのラベルと割り当てられる人を取る', async () => {
+    const stdout = JSON.stringify({
+      data: {
+        repository: {
+          labels: { nodes: [{ name: 'bug' }] },
+          assignableUsers: { nodes: [{ login: 'alice' }] },
+        },
+      },
+    });
+    const { run, calls } = fakeRunner({ stdout });
+    const options = await new GhClient(run).fetchRepoOptions('github.com', 'acme/web');
+    assert.deepStrictEqual(options, { labels: ['bug'], users: ['alice'] });
+    assert.ok(calls[0].args.includes('owner=acme'));
+    assert.ok(calls[0].args.includes('name=web'));
+  });
+});
+
+suite('GhClient.mutate', () => {
+  test('GraphQL のエラーがあれば、データがあっても GhError にする', async () => {
+    const stdout = JSON.stringify({
+      data: { resolveReviewThread: null },
+      errors: [{ message: 'Resource not accessible by integration' }],
+    });
+    const { run } = fakeRunner({ stdout, code: 1 });
+    await assert.rejects(
+      new GhClient(run).mutate('github.com', { query: 'mutation { x }', variables: {} }),
+      (err: unknown) => err instanceof GhError && /not accessible/.test(err.message)
+    );
+  });
+
+  test('エラーが無ければ成功にする', async () => {
+    const { run, calls } = fakeRunner({ stdout: JSON.stringify({ data: { x: { id: '1' } } }) });
+    await new GhClient(run).mutate('ghe.example.com', {
+      query: 'mutation($id: ID!) { x }',
+      variables: { id: 'T_1' },
+    });
+    assert.ok(calls[0].args.includes('ghe.example.com'));
+    assert.ok(calls[0].args.includes('id=T_1'));
+  });
+});

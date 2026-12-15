@@ -18,6 +18,8 @@ export interface DetailReview extends DetailComment {
 
 /** 未解決のレビューのスレッド */
 export interface DetailThread {
+  /** 返信と解決に使う ID */
+  id: string;
   path: string;
   line: number | undefined;
   isOutdated: boolean;
@@ -44,6 +46,10 @@ export interface ItemDetail {
   createdAt: string;
   bodyHtml: string;
   labels: string[];
+  /** 担当者のユーザー名 */
+  assignees: string[];
+  /** レビューを依頼している人（ユーザー名）とチーム（org/team）。PR だけ */
+  reviewRequests: string[];
   /** 自分が作ったものか。自分の PR はレビューできない */
   viewerDidAuthor: boolean;
   isDraft: boolean;
@@ -162,6 +168,7 @@ function unresolvedThreads(value: unknown): DetailThread[] {
     const line = num(thread.line);
     return [
       {
+        id: '',
         path: str(thread.path),
         line: line > 0 ? line : undefined,
         isOutdated: thread.isOutdated === true,
@@ -257,6 +264,8 @@ export function parseItemDetail(body: string): ItemDetail {
     labels: nodes(resource.labels)
       .map((label) => (isObject(label) ? str(label.name) : ''))
       .filter((name) => name !== ''),
+    assignees: [],
+    reviewRequests: [],
     viewerDidAuthor: resource.viewerDidAuthor === true,
     isDraft: resource.isDraft === true,
     comments: comments(resource.comments),
@@ -286,4 +295,19 @@ export function parseItemDetail(body: string): ItemDetail {
     detail.checks = checks(resource.commits);
   }
   return detail;
+}
+
+/** 詳細パネルで選び直す時の候補 */
+export interface RepoOptions {
+  labels: string[];
+  /** 担当者とレビュアーに選べる人 */
+  users: string[];
+}
+
+export function buildRepoOptionsRequest(_repository: string): GraphQLRequest {
+  throw new Error('not implemented');
+}
+
+export function parseRepoOptions(_body: string): RepoOptions {
+  throw new Error('not implemented');
 }

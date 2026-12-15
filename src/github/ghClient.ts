@@ -1,5 +1,5 @@
 import { ItemContext, buildItemContextRequest, parseItemContext } from './itemContext';
-import { ItemDetail, buildItemDetailRequest, parseItemDetail } from './itemDetail';
+import { ItemDetail, RepoOptions, buildItemDetailRequest, parseItemDetail } from './itemDetail';
 import type { CategoryResult, DashboardOptions, SearchResult } from './model';
 import { parseDashboardResponse, parseGraphQLBody, parseSearchResults } from './parse';
 import { GraphQLRequest, buildDashboardRequest, buildSearchRequest } from './queries';
@@ -68,6 +68,16 @@ export class GhClient {
   /** 詳細パネルに出す Issue または PR 1 件 */
   async fetchItemDetail(host: string, url: string): Promise<ItemDetail> {
     return parseItemDetail(await this.graphql(host, buildItemDetailRequest(url)));
+  }
+
+  /** 詳細パネルで選び直す時の、ラベルと人の候補 */
+  async fetchRepoOptions(_host: string, _repository: string): Promise<RepoOptions> {
+    throw new Error('not implemented');
+  }
+
+  /** GraphQL の変更（mutation）を送る。エラーがあれば GhError にする */
+  async mutate(_host: string, _request: GraphQLRequest): Promise<void> {
+    throw new Error('not implemented');
   }
 
   /** コメントやマージなど、GitHub を変える gh コマンドを動かす */
