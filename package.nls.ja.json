@@ -1,6 +1,7 @@
 {
   "description": "GitHub CLI を使い、自分が作成した・アサインされた・レビューを依頼された Issue と PR を、レビューと CI の状態つきで一覧する。",
-  "view.dashboard": "自分の作業",
+  "view.pullRequests": "PR",
+  "view.issues": "Issue",
   "command.refresh": "最新の情報に更新",
   "command.search": "Issue と PR を検索",
   "command.selectScope": "一覧に出すリポジトリを選ぶ",

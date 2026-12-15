@@ -32,8 +32,8 @@ export function resolveScope(
 }
 
 /** 絞り込み先のリポジトリがちょうど 1 つか。1 つなら一覧の行からリポジトリ名を省ける */
-export function isSingleRepository(_scope: Map<string, string[]> | undefined): boolean {
-  throw new Error('not implemented');
+export function isSingleRepository(scope: Map<string, string[]> | undefined): boolean {
+  return scope !== undefined && [...scope.values()].flat().length === 1;
 }
 
 /** 検索に足す repo: の条件。複数並べると、いずれかに一致するものを探す */

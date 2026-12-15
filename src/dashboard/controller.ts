@@ -7,7 +7,13 @@ import { DashboardProvider, HostState } from '../view/dashboardProvider';
 import { notificationMessage, summarize } from '../view/presentation';
 import { workspaceRepos } from '../git/workspaceRemotes';
 import { Config, readConfig } from './config';
-import { ScopeMode, normalizeScopeMode, repoQualifiers, resolveScope } from './scope';
+import {
+  ScopeMode,
+  isSingleRepository,
+  normalizeScopeMode,
+  repoQualifiers,
+  resolveScope,
+} from './scope';
 
 /** 一度にこれより多く変化した時は、まとめて 1 つの通知にする */
 const MAX_SEPARATE_NOTIFICATIONS = 3;
@@ -30,12 +36,12 @@ export class DashboardController implements vscode.Disposable {
   private readonly statusBarItem: vscode.StatusBarItem;
 
   constructor(
-    private readonly provider: DashboardProvider,
-    private readonly treeView: vscode.TreeView<unknown>,
+    /** 先頭は PR の一覧。レビュー依頼の数のバッジはそこに付ける */
+    private readonly views: { provider: DashboardProvider; treeView: vscode.TreeView<unknown> }[],
     private readonly memento: vscode.Memento
   ) {
     this.statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 50);
-    this.statusBarItem.command = 'ghGlance.dashboard.focus';
+    this.statusBarItem.command = 'ghGlance.pullRequests.focus';
     this.statusBarItem.name = 'GH Glance';
   }
 
@@ -189,15 +195,18 @@ export class DashboardController implements vscode.Disposable {
     const states = this.shownHosts().map(
       (host) => this.states.get(host) ?? { host, warnings: [], loading: false }
     );
-    this.provider.setStates(states);
-    this.treeView.description =
+    const description =
       this.scope === undefined
         ? vscode.l10n.t('All Repositories')
         : [...this.scope.values()].flat().join(', ');
+    for (const view of this.views) {
+      view.provider.setStates(states, isSingleRepository(this.scope));
+      view.treeView.description = description;
+    }
 
     const loaded = states.flatMap((s) => s.categories ?? []);
     const summary = summarize(mergeByCategory(loaded));
-    this.treeView.badge =
+    this.views[0].treeView.badge =
       summary.reviewRequests > 0
         ? {
             value: summary.reviewRequests,
@@ -236,7 +245,7 @@ export class DashboardController implements vscode.Disposable {
         )
         .then((choice) => {
           if (choice === show) {
-            void vscode.commands.executeCommand('ghGlance.dashboard.focus');
+            void vscode.commands.executeCommand('ghGlance.pullRequests.focus');
           }
         });
       return;
