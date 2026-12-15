@@ -5,22 +5,26 @@ import { DashboardNode, DashboardProvider } from './view/dashboardProvider';
 
 /** エントリポイント。登録だけを行い、ロジックは各モジュールに置く */
 export function activate(context: vscode.ExtensionContext): void {
-  const provider = new DashboardProvider();
-  const treeView = vscode.window.createTreeView<DashboardNode>('ghGlance.dashboard', {
-    treeDataProvider: provider,
-    showCollapseAll: true,
+  // PR（レビュー依頼を含む）と Issue を、サイドバーの別々の一覧に出す
+  const views = (['pullRequests', 'issues'] as const).map((kind) => {
+    const provider = new DashboardProvider(kind);
+    const treeView = vscode.window.createTreeView<DashboardNode>('ghGlance.' + kind, {
+      treeDataProvider: provider,
+      showCollapseAll: true,
+    });
+    return { provider, treeView };
   });
-  const controller = new DashboardController(provider, treeView);
+  const controller = new DashboardController(views, context.workspaceState);
   context.subscriptions.push(
-    provider,
-    treeView,
+    ...views.flatMap((view) => [view.provider, view.treeView]),
     controller,
     ...registerCommands(controller),
     vscode.workspace.onDidChangeConfiguration((event) => {
       if (event.affectsConfiguration('ghGlance')) {
         controller.reloadConfig();
       }
-    })
+    }),
+    vscode.workspace.onDidChangeWorkspaceFolders(() => controller.workspaceChanged())
   );
   controller.start();
 }

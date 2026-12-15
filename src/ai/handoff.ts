@@ -2,10 +2,10 @@ import * as vscode from 'vscode';
 import type { AiConfig } from '../dashboard/config';
 import { readAiConfig } from '../dashboard/config';
 import type { DashboardController } from '../dashboard/controller';
-import { matchFolders, parseGitRemotes, repoFromItemUrl } from '../git/remotes';
+import { matchFolders, repoFromItemUrl } from '../git/remotes';
+import { remotesOf } from '../git/workspaceRemotes';
 import type { ItemContext } from '../github/itemContext';
 import type { CategoryId, WorkItem } from '../github/model';
-import { execFileRunner } from '../github/processRunner';
 import type { DashboardNode } from '../view/dashboardProvider';
 import {
   AgentId,
@@ -109,16 +109,6 @@ async function copyPrompt(prompt: string, item: WorkItem): Promise<void> {
     vscode.l10n.t('Copied the prompt for {0}#{1}', item.repository, item.number),
     4000
   );
-}
-
-async function remotesOf(folder: vscode.WorkspaceFolder) {
-  try {
-    const result = await execFileRunner('git', ['-C', folder.uri.fsPath, 'remote', '-v']);
-    return result.code === 0 ? parseGitRemotes(result.stdout) : [];
-  } catch {
-    // git が無い時など。一致しないものとして扱う
-    return [];
-  }
 }
 
 /**

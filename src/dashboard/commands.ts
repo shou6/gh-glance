@@ -5,6 +5,7 @@ import type { WorkItem } from '../github/model';
 import type { DashboardNode } from '../view/dashboardProvider';
 import { buildCheckoutCommand, itemDescription, itemIcon } from '../view/presentation';
 import type { DashboardController } from './controller';
+import type { ScopeMode } from './scope';
 
 /** 一覧の行から渡された引数を、Issue または PR として取り出す */
 function itemOf(arg: unknown): WorkItem | undefined {
@@ -88,8 +89,37 @@ export function registerCommands(controller: DashboardController): vscode.Dispos
 
     vscode.commands.registerCommand('ghGlance.search', () => search(controller)),
 
+    vscode.commands.registerCommand('ghGlance.selectScope', () => selectScope(controller)),
+
     vscode.commands.registerCommand('ghGlance.askAi', (arg: unknown) => askAi(controller, arg)),
   ];
+}
+
+interface ScopePick extends vscode.QuickPickItem {
+  mode: ScopeMode;
+}
+
+/** 一覧の範囲を、開いているリポジトリとすべてから選ぶ */
+async function selectScope(controller: DashboardController): Promise<void> {
+  const current = controller.scopeMode;
+  const picks: ScopePick[] = [
+    {
+      mode: 'workspace',
+      label: vscode.l10n.t('Repositories Open in This Window'),
+      description: vscode.l10n.t('Shows all repositories when no repository folder is open'),
+    },
+    { mode: 'all', label: vscode.l10n.t('All Repositories') },
+  ].map((pick): ScopePick => ({
+    ...pick,
+    mode: pick.mode as ScopeMode,
+    label: (pick.mode === current ? '$(check) ' : '$(blank) ') + pick.label,
+  }));
+  const picked = await vscode.window.showQuickPick(picks, {
+    placeHolder: vscode.l10n.t('Select which repositories to list'),
+  });
+  if (picked && picked.mode !== current) {
+    await controller.setScopeMode(picked.mode);
+  }
 }
 
 interface ResultPick extends vscode.QuickPickItem {

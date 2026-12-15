@@ -3,6 +3,7 @@ import {
   buildCheckoutCommand,
   categoryDescription,
   categoryLabel,
+  categoriesForView,
   formatRelativeTime,
   itemDescription,
   itemIcon,
@@ -57,6 +58,24 @@ suite('itemDescription', () => {
   test('ドラフトと競合を示す', () => {
     const item = pr({ isDraft: true, mergeable: 'CONFLICTING', updatedAt: '2026-12-15T11:59:30Z' });
     assert.strictEqual(itemDescription(t, item, NOW), 'acme/web#12 · Draft · Conflicts · just now');
+  });
+
+  test('リポジトリを省く時は番号だけにする', () => {
+    assert.strictEqual(itemDescription(t, issue(), NOW, { hideRepository: true }), '#5 · 14d ago');
+  });
+});
+
+suite('categoriesForView', () => {
+  test('PR の一覧にはレビュー依頼と PR の 3 つ、Issue の一覧には Issue の 2 つを出す', () => {
+    const all = categories({});
+    assert.deepStrictEqual(
+      categoriesForView('pullRequests', all).map((c) => c.id),
+      ['reviewRequests', 'createdPullRequests', 'assignedPullRequests']
+    );
+    assert.deepStrictEqual(
+      categoriesForView('issues', all).map((c) => c.id),
+      ['createdIssues', 'assignedIssues']
+    );
   });
 });
 

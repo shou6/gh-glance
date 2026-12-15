@@ -1,8 +1,10 @@
 {
   "description": "See the issues and pull requests you created, are assigned to, or are asked to review, with review and CI status, using GitHub CLI.",
-  "view.dashboard": "My Work",
+  "view.pullRequests": "Pull Requests",
+  "view.issues": "Issues",
   "command.refresh": "Refresh",
   "command.search": "Search Issues and Pull Requests",
+  "command.selectScope": "Select Repositories to List",
   "command.signIn": "Sign In with GitHub CLI",
   "command.openInBrowser": "Open in Browser",
   "command.copyUrl": "Copy URL",

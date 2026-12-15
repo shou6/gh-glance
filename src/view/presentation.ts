@@ -82,9 +82,23 @@ function reference(item: WorkItem): string {
   return item.repository + '#' + item.number;
 }
 
+/** サイドバーの一覧。PR とレビュー依頼の一覧、Issue の一覧の 2 つ */
+export type ViewKind = 'pullRequests' | 'issues';
+
+/** 一覧に出す種類だけを、並び順を保って取り出す */
+export function categoriesForView(view: ViewKind, categories: CategoryResult[]): CategoryResult[] {
+  const isIssues = (id: CategoryId) => id === 'createdIssues' || id === 'assignedIssues';
+  return categories.filter((category) => isIssues(category.id) === (view === 'issues'));
+}
+
 /** 一覧の行の右側に出す説明。状態は対応が要るものだけを出す */
-export function itemDescription(t: Translate, item: WorkItem, now: Date): string {
-  const parts = [reference(item)];
+export function itemDescription(
+  t: Translate,
+  item: WorkItem,
+  now: Date,
+  options: { hideRepository?: boolean } = {}
+): string {
+  const parts = [options.hideRepository ? '#' + item.number : reference(item)];
   if (item.kind === 'pullRequest') {
     if (item.isDraft) {
       parts.push(t('Draft'));

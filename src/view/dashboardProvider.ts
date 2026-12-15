@@ -2,6 +2,8 @@ import * as vscode from 'vscode';
 import { GhError } from '../github/ghClient';
 import type { CategoryResult, WorkItem } from '../github/model';
 import {
+  ViewKind,
+  categoriesForView,
   categoryDescription,
   categoryLabel,
   itemDescription,
@@ -36,9 +38,14 @@ export class DashboardProvider implements vscode.TreeDataProvider<DashboardNode>
   private readonly changed = new vscode.EventEmitter<DashboardNode | undefined>();
   readonly onDidChangeTreeData = this.changed.event;
   private states: HostState[] = [];
+  /** 行からリポジトリ名を省くか。一覧を 1 つのリポジトリに絞っている時 */
+  private hideRepository = false;
 
-  setStates(states: HostState[]): void {
+  constructor(private readonly view: ViewKind) {}
+
+  setStates(states: HostState[], hideRepository: boolean): void {
     this.states = states;
+    this.hideRepository = hideRepository;
     this.changed.fire(undefined);
   }
 
@@ -102,7 +109,9 @@ export class DashboardProvider implements vscode.TreeDataProvider<DashboardNode>
         const { item } = node;
         const treeItem = new vscode.TreeItem(item.title, vscode.TreeItemCollapsibleState.None);
         treeItem.id = node.host + '/' + node.categoryId + '/' + item.url;
-        treeItem.description = itemDescription(vscode.l10n.t, item, now);
+        treeItem.description = itemDescription(vscode.l10n.t, item, now, {
+          hideRepository: this.hideRepository,
+        });
         treeItem.tooltip = new vscode.MarkdownString(itemTooltip(vscode.l10n.t, item, now));
         const icon = itemIcon(item);
         treeItem.iconPath = new vscode.ThemeIcon(
@@ -154,7 +163,7 @@ export class DashboardProvider implements vscode.TreeDataProvider<DashboardNode>
       });
     }
     nodes.push(
-      ...state.categories.map((category): DashboardNode => ({
+      ...categoriesForView(this.view, state.categories).map((category): DashboardNode => ({
         kind: 'category',
         host: state.host,
         category,
