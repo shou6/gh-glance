@@ -76,7 +76,11 @@ suite('buildPrompt', () => {
     });
     assert.ok(prompt.startsWith('Update this pull request so that it can be merged.\n'));
     assert.ok(prompt.includes('Branch: feat/search → main'));
-    assert.ok(prompt.includes('First switch to its branch with `gh pr checkout https://github.com/acme/web/pull/12`.'));
+    assert.ok(
+      prompt.includes(
+        'First switch to its branch with `gh pr checkout https://github.com/acme/web/pull/12`.'
+      )
+    );
     assert.ok(prompt.includes('Unresolved review comments:\n- src/a.ts:10 (@bob): Handle null'));
     assert.ok(prompt.includes('Reviews:\n- @bob (changes requested): Needs tests'));
     assert.ok(
