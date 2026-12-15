@@ -3,6 +3,7 @@
   "view.dashboard": "自分の作業",
   "command.refresh": "最新の情報に更新",
   "command.search": "Issue と PR を検索",
+  "command.selectScope": "一覧に出すリポジトリを選ぶ",
   "command.signIn": "GitHub CLI でサインイン",
   "command.openInBrowser": "ブラウザーで開く",
   "command.copyUrl": "URL をコピー",

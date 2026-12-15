@@ -10,7 +10,7 @@ export function activate(context: vscode.ExtensionContext): void {
     treeDataProvider: provider,
     showCollapseAll: true,
   });
-  const controller = new DashboardController(provider, treeView);
+  const controller = new DashboardController(provider, treeView, context.workspaceState);
   context.subscriptions.push(
     provider,
     treeView,
@@ -20,7 +20,8 @@ export function activate(context: vscode.ExtensionContext): void {
       if (event.affectsConfiguration('ghGlance')) {
         controller.reloadConfig();
       }
-    })
+    }),
+    vscode.workspace.onDidChangeWorkspaceFolders(() => controller.workspaceChanged())
   );
   controller.start();
 }

@@ -5,15 +5,24 @@ import { execFileRunner } from '../github/processRunner';
 import { ChangeEvent, diffDashboards } from '../notify/diff';
 import { DashboardProvider, HostState } from '../view/dashboardProvider';
 import { notificationMessage, summarize } from '../view/presentation';
+import { workspaceRepos } from '../git/workspaceRemotes';
 import { Config, readConfig } from './config';
+import { ScopeMode, normalizeScopeMode, repoQualifiers, resolveScope } from './scope';
 
 /** 一度にこれより多く変化した時は、まとめて 1 つの通知にする */
 const MAX_SEPARATE_NOTIFICATIONS = 3;
+
+/** 範囲（開いているリポジトリかすべてか）を覚えておくキー。ワークスペースごとに覚える */
+const SCOPE_KEY = 'ghGlance.scope';
 
 /** 一覧の取得、自動更新、通知、ステータスバーとバッジを受け持つ */
 export class DashboardController implements vscode.Disposable {
   private config: Config = readConfig();
   private states = new Map<string, HostState>();
+  /** 通知の比べる相手。一覧の範囲に関わらず、すべてのリポジトリの前回の結果 */
+  private baselines = new Map<string, CategoryResult[]>();
+  /** 前回の取得で一覧を絞ったリポジトリ。undefined は絞っていない */
+  private scope: Map<string, string[]> | undefined;
   private timer: ReturnType<typeof setInterval> | undefined;
   private running: Promise<void> | undefined;
   /** 同じエラーを自動更新のたびに通知しないよう、前回に知らせた内容を覚える */
@@ -22,7 +31,8 @@ export class DashboardController implements vscode.Disposable {
 
   constructor(
     private readonly provider: DashboardProvider,
-    private readonly treeView: vscode.TreeView<unknown>
+    private readonly treeView: vscode.TreeView<unknown>,
+    private readonly memento: vscode.Memento
   ) {
     this.statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 50);
     this.statusBarItem.command = 'ghGlance.dashboard.focus';
@@ -37,6 +47,25 @@ export class DashboardController implements vscode.Disposable {
     return this.config;
   }
 
+  get scopeMode(): ScopeMode {
+    return normalizeScopeMode(this.memento.get(SCOPE_KEY));
+  }
+
+  /** 一覧の範囲を切り替える。通知の比べる相手はすべてのリポジトリの結果なので残す */
+  async setScopeMode(mode: ScopeMode): Promise<void> {
+    await this.memento.update(SCOPE_KEY, mode);
+    this.states.clear();
+    void this.refresh(false);
+  }
+
+  /** 開いているフォルダーが変わった時に呼ぶ */
+  workspaceChanged(): void {
+    if (this.scopeMode === 'workspace') {
+      this.states.clear();
+      void this.refresh(false);
+    }
+  }
+
   start(): void {
     this.applyConfig();
     void this.refresh(false);
@@ -46,6 +75,7 @@ export class DashboardController implements vscode.Disposable {
   reloadConfig(): void {
     this.config = readConfig();
     this.states.clear();
+    this.baselines.clear();
     this.lastShownError.clear();
     this.applyConfig();
     void this.refresh(false);
@@ -79,6 +109,7 @@ export class DashboardController implements vscode.Disposable {
     for (const host of [...this.states.keys()]) {
       if (!this.config.hosts.includes(host)) {
         this.states.delete(host);
+        this.baselines.delete(host);
       }
     }
     this.render();
@@ -87,7 +118,10 @@ export class DashboardController implements vscode.Disposable {
   private async load(manual: boolean): Promise<void> {
     const config = this.config;
     const client = this.client;
-    for (const host of config.hosts) {
+    const scope = resolveScope(this.scopeMode, await workspaceRepos(), config.hosts);
+    this.scope = scope;
+    const shownHosts = this.shownHosts();
+    for (const host of shownHosts) {
       const state = this.states.get(host) ?? { host, warnings: [], loading: false };
       this.states.set(host, { ...state, loading: true });
     }
@@ -95,16 +129,40 @@ export class DashboardController implements vscode.Disposable {
 
     await Promise.all(
       config.hosts.map(async (host) => {
-        const previous = this.states.get(host);
-        try {
-          const { categories, warnings } = await client.fetchDashboard(host, config);
+        const repos = scope?.get(host);
+        const shown = shownHosts.includes(host);
+        // 通知はリポジトリを絞らずに比べる。一覧も絞らない時は、同じ結果を使い回す
+        const [scoped, all] = await Promise.allSettled([
+          shown && repos !== undefined
+            ? client.fetchDashboard(host, {
+                ...config,
+                extraQualifiers: [config.extraQualifiers.trim(), repoQualifiers(repos)]
+                  .filter((part) => part !== '')
+                  .join(' '),
+              })
+            : Promise.resolve(undefined),
+          scope === undefined || config.notifications
+            ? client.fetchDashboard(host, config)
+            : Promise.resolve(undefined),
+        ]);
+        if (all.status === 'fulfilled' && all.value !== undefined) {
           if (config.notifications) {
-            this.notify(diffDashboards(previous?.categories, categories));
+            this.notify(diffDashboards(this.baselines.get(host), all.value.categories));
           }
+          this.baselines.set(host, all.value.categories);
+        }
+        if (!shown) {
+          return;
+        }
+        const result = repos === undefined ? all : scoped;
+        const previous = this.states.get(host);
+        if (result.status === 'fulfilled' && result.value !== undefined) {
+          const { categories, warnings } = result.value;
           this.states.set(host, { host, categories, warnings, loading: false });
           this.lastShownError.delete(host);
-        } catch (err) {
-          const error = err instanceof Error ? err : new Error(String(err));
+        } else {
+          const reason = result.status === 'rejected' ? result.reason : undefined;
+          const error = reason instanceof Error ? reason : new Error(String(reason));
           this.states.set(host, {
             host,
             categories: previous?.categories,
@@ -119,11 +177,23 @@ export class DashboardController implements vscode.Disposable {
     this.render();
   }
 
+  /** 一覧に出すホスト。リポジトリで絞る時は、開いているリポジトリのあるホストだけ */
+  private shownHosts(): string[] {
+    const scope = this.scope;
+    return scope === undefined
+      ? this.config.hosts
+      : this.config.hosts.filter((host) => scope.has(host));
+  }
+
   private render(): void {
-    const states = this.config.hosts.map(
+    const states = this.shownHosts().map(
       (host) => this.states.get(host) ?? { host, warnings: [], loading: false }
     );
     this.provider.setStates(states);
+    this.treeView.description =
+      this.scope === undefined
+        ? vscode.l10n.t('All Repositories')
+        : [...this.scope.values()].flat().join(', ');
 
     const loaded = states.flatMap((s) => s.categories ?? []);
     const summary = summarize(mergeByCategory(loaded));

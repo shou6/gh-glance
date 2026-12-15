@@ -3,6 +3,7 @@
   "view.dashboard": "My Work",
   "command.refresh": "Refresh",
   "command.search": "Search Issues and Pull Requests",
+  "command.selectScope": "Select Repositories to List",
   "command.signIn": "Sign In with GitHub CLI",
   "command.openInBrowser": "Open in Browser",
   "command.copyUrl": "Copy URL",

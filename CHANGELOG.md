@@ -5,6 +5,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+- Lists show only the repositories open in the window by default. Switch to all repositories with the filter button in the sidebar title. Notifications still cover all repositories.
 - Ask AI: hand an issue or pull request to Claude Code, Copilot Chat or Claude, or copy the prompt. The prompt includes the description, unresolved review comments, reviews and failing CI checks. The AI tools to offer are set in `ghGlance.ai.*`.
 
 ## [0.0.1]

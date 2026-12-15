@@ -82,6 +82,12 @@
         "icon": "$(search)"
       },
       {
+        "command": "ghGlance.selectScope",
+        "title": "%command.selectScope%",
+        "category": "GH Glance",
+        "icon": "$(filter)"
+      },
+      {
         "command": "ghGlance.signIn",
         "title": "%command.signIn%",
         "category": "GH Glance",
@@ -114,6 +120,11 @@
     ],
     "menus": {
       "view/title": [
+        {
+          "command": "ghGlance.selectScope",
+          "when": "view == ghGlance.dashboard",
+          "group": "navigation@0"
+        },
         {
           "command": "ghGlance.search",
           "when": "view == ghGlance.dashboard",

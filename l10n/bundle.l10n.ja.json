@@ -106,5 +106,9 @@
   "The Claude Code extension is not installed, so Claude Code was started in the terminal.": "Claude Code の拡張機能が入っていないため、端末で Claude Code を起動しました。",
   "Could not open Copilot Chat, so the prompt for {0}#{1} was copied: {2}": "Copilot Chat を開けなかったため、{0}#{1} のプロンプトをコピーしました: {2}",
   "Opened Claude with the prompt. If the message box is empty, paste it from the clipboard.": "プロンプトを入れて Claude を開きました。入力欄が空の時は、クリップボードから貼り付けてください。",
-  "Opened Claude. The prompt is too long for the link, so paste it from the clipboard.": "Claude を開きました。プロンプトが長くリンクに入らないため、クリップボードから貼り付けてください。"
+  "Opened Claude. The prompt is too long for the link, so paste it from the clipboard.": "Claude を開きました。プロンプトが長くリンクに入らないため、クリップボードから貼り付けてください。",
+  "Repositories Open in This Window": "このウィンドウで開いているリポジトリ",
+  "Shows all repositories when no repository folder is open": "リポジトリのフォルダーを開いていない時は、すべてのリポジトリを出します",
+  "All Repositories": "すべてのリポジトリ",
+  "Select which repositories to list": "一覧に出すリポジトリを選んでください"
 }
