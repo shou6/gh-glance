@@ -75,12 +75,14 @@ function actionsIn(html: string): string[] {
 suite('renderDetailHtml', () => {
   test('左右に並ぶ幅の時だけ、右の列をスクロールしても見える位置に固定し、長い時は列の中でスクロールする', () => {
     const html = renderDetailHtml(t, detail(), NONE, context);
-    const media = /@media \(min-width: (\d+)px\) \{([^}]*\{[^}]*\})\s*\}/.exec(html);
-    assert.ok(media, 'the rail rule is inside a min-width media query');
-    // 本文の最小幅 480px、右の列 260px、間 32px、左右の余白 28px ずつで横に並ぶ
-    assert.strictEqual(Number(media[1]), 480 + 260 + 32 + 28 * 2);
+    assert.match(html, /\.layout \{[^}]*container-type: inline-size/);
+    const media = /@container \(min-width: (\d+)px\) \{((?:[^{}]*\{[^}]*\})+)\s*\}/.exec(html);
+    assert.ok(media, 'the rail rule is inside a min-width container query');
+    // 本文の最小幅 480px、右の列 260px、間 32px で横に並ぶ（余白を除いた並びの幅で判定する）
+    assert.strictEqual(Number(media[1]), 480 + 260 + 32);
     assert.match(media[2], /\.rail \{[^}]*position: sticky/);
     assert.match(media[2], /overflow-y: auto/);
+    assert.match(media[0], /\.rail > \* \{ flex-shrink: 0; \}/);
     assert.match(media[2], /max-height: calc\(100vh/);
     assert.doesNotMatch(html.replace(media[0], ''), /position: sticky/);
   });
