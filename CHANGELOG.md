@@ -3,6 +3,14 @@
 All notable changes to this extension are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+- My Pull Requests are grouped into Changes Requested, Waiting for Review (with the pending reviewers), Approved and No Reviewers. Review status now also works in repositories without required reviews, including the icons, notifications and status bar count
+- New lists: Reviewed Pull Requests, Mentioned Pull Requests and Mentioned Issues. New mentions are notified
+- Assigned lists no longer repeat what you opened yourself
+- Issue lists start collapsed
+- The right column of the details panel stays in view while scrolling when it sits beside the conversation
+
 ## [0.1.0]
 
 Initial release.
