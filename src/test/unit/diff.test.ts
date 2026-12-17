@@ -55,6 +55,18 @@ suite('diffDashboards', () => {
     );
   });
 
+  test('自分の PR にコメントだけのレビューが付いた', () => {
+    const a = pr({ url: 'a', number: 1, reviewState: 'waiting' });
+    const next = categories({ createdPullRequests: [{ ...a, reviewState: 'commented' }] });
+    assert.deepStrictEqual(
+      diffDashboards(categories({ createdPullRequests: [a] }), next).map((e) => [
+        e.type,
+        e.item.number,
+      ]),
+      [['commented', 1]]
+    );
+  });
+
   test('前回から状態が変わっていなければ通知しない。新しく作った PR の状態も通知しない', () => {
     const failing = pr({ url: 'a', checkState: 'FAILURE', reviewState: 'approved' });
     const prev = categories({ createdPullRequests: [failing] });

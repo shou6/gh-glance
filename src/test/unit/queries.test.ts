@@ -59,7 +59,7 @@ suite('buildDashboardRequest', () => {
         'is:pr is:open author:@me' + suffix,
         'is:pr is:open assignee:@me -author:@me' + suffix,
         'is:pr is:open reviewed-by:@me -author:@me -review-requested:@me' + suffix,
-        'is:pr is:open mentions:@me -author:@me -assignee:@me' + suffix,
+        'is:pr is:open mentions:@me -author:@me -assignee:@me -review-requested:@me' + suffix,
         'is:issue is:open author:@me' + suffix,
         'is:issue is:open assignee:@me -author:@me' + suffix,
         'is:issue is:open mentions:@me -author:@me -assignee:@me' + suffix,
@@ -95,6 +95,7 @@ suite('buildDashboardRequest', () => {
     assert.match(query, /reviewRequests\(first: 10\)/);
     assert.match(query, /requestedReviewer/);
     assert.match(query, /latestOpinionatedReviews\(first: 10\)/);
+    assert.match(query, /latestReviews\(first: 10\)/);
   });
 });
 

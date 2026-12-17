@@ -71,6 +71,11 @@ suite('itemDescription', () => {
     assert.strictEqual(itemDescription(t, item, NOW), 'acme/web#12 · Changes requested · 3h ago');
   });
 
+  test('コメントだけのレビューを受けたことを示す', () => {
+    const item = pr({ reviewState: 'commented', updatedAt: '2026-12-15T09:00:00Z' });
+    assert.strictEqual(itemDescription(t, item, NOW), 'acme/web#12 · Review comments · 3h ago');
+  });
+
   test('依頼先を出す指定の時は、レビュー待ちの PR に依頼先を並べる', () => {
     const item = pr({
       reviewState: 'waiting',
@@ -121,17 +126,18 @@ suite('categoryExpanded', () => {
 });
 
 suite('reviewGroups', () => {
-  test('変更の要求、レビュー待ち、承認済み、レビュアー未設定の順に分け、空の分類は出さない', () => {
+  test('対応が必要（変更の要求とコメント）、レビュー待ち、承認済み、レビュアー未設定の順に分け、空の分類は出さない', () => {
     const groups = reviewGroups([
       pr({ url: 'a', reviewState: 'approved' }),
       pr({ url: 'b', reviewState: 'waiting' }),
       pr({ url: 'c', reviewState: 'changesRequested' }),
       pr({ url: 'd', reviewState: 'waiting' }),
+      pr({ url: 'e', reviewState: 'commented' }),
     ]);
     assert.deepStrictEqual(
-      groups.map((g) => [g.state, g.items.map((item) => item.url)]),
+      groups.map((g) => [g.id, g.items.map((item) => item.url)]),
       [
-        ['changesRequested', ['c']],
+        ['needsAction', ['c', 'e']],
         ['waiting', ['b', 'd']],
         ['approved', ['a']],
       ]
@@ -140,13 +146,13 @@ suite('reviewGroups', () => {
 
   test('状態の無い項目はレビュアー未設定にする', () => {
     assert.deepStrictEqual(
-      reviewGroups([pr()]).map((g) => g.state),
+      reviewGroups([pr()]).map((g) => g.id),
       ['noReviewer']
     );
   });
 
   test('小分類の名前', () => {
-    assert.strictEqual(reviewGroupLabel(t, 'changesRequested'), 'Changes Requested');
+    assert.strictEqual(reviewGroupLabel(t, 'needsAction'), 'Needs Your Action');
     assert.strictEqual(reviewGroupLabel(t, 'waiting'), 'Waiting for Review');
     assert.strictEqual(reviewGroupLabel(t, 'approved'), 'Approved');
     assert.strictEqual(reviewGroupLabel(t, 'noReviewer'), 'No Reviewers');
@@ -171,6 +177,7 @@ suite('itemIcon', () => {
     );
     assert.strictEqual(itemIcon(pr({ mergeable: 'CONFLICTING' })).color, 'charts.red');
     assert.strictEqual(itemIcon(pr({ reviewState: 'changesRequested' })).color, 'charts.orange');
+    assert.strictEqual(itemIcon(pr({ reviewState: 'commented' })).color, 'charts.orange');
     assert.strictEqual(itemIcon(pr({ checkState: 'PENDING' })).color, 'charts.yellow');
     assert.strictEqual(
       itemIcon(pr({ reviewState: 'approved', checkState: 'SUCCESS' })).color,
@@ -257,6 +264,10 @@ suite('notificationMessage', () => {
       notificationMessage(t, { type: 'mentioned', item: issue() }),
       'Mentioned you: acme/web#5 Crash on start'
     );
+    assert.strictEqual(
+      notificationMessage(t, { type: 'commented', item: pr() }),
+      'Review comments: acme/web#12 Add search'
+    );
   });
 });
 
@@ -268,13 +279,14 @@ suite('summarize', () => {
         createdPullRequests: [
           pr({ url: 'x', checkState: 'FAILURE' }),
           pr({ url: 'y', reviewState: 'changesRequested' }),
+          pr({ url: 'y2', reviewState: 'commented' }),
           pr({ url: 'z', mergeable: 'CONFLICTING' }),
           pr({ url: 'ok', reviewState: 'approved', checkState: 'SUCCESS' }),
           pr({ url: 'draft', isDraft: true, checkState: 'FAILURE' }),
         ],
       })
     );
-    assert.deepStrictEqual(summary, { reviewRequests: 2, needsAttention: 3 });
+    assert.deepStrictEqual(summary, { reviewRequests: 2, needsAttention: 4 });
   });
 
   test('レビュー依頼の数は、表示しきれない分も含めた総数', () => {

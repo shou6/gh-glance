@@ -89,7 +89,7 @@ function requested(...reviewers: Record<string, unknown>[]): Record<string, unkn
   return { nodes: reviewers.map((requestedReviewer) => ({ requestedReviewer })) };
 }
 
-function reviews(...entries: [string, string][]): Record<string, unknown> {
+function reviews(...entries: [string, string][]): { nodes: unknown[] } {
   return { nodes: entries.map(([login, state]) => ({ state, author: { login } })) };
 }
 
@@ -145,6 +145,45 @@ suite('PR のレビューの状態', () => {
       latestOpinionatedReviews: reviews(['bob', 'APPROVED']),
     });
     assert.strictEqual(item.reviewState, 'waiting');
+  });
+
+  test('コメントだけのレビューを受けた PR（依頼は外れている）は、コメントあり', () => {
+    const item = parsePr({ latestReviews: reviews(['bob', 'COMMENTED']) });
+    assert.strictEqual(item.reviewState, 'commented');
+  });
+
+  test('ボットのコメントだけのレビューも数える', () => {
+    const item = parsePr({ latestReviews: reviews(['chatgpt-codex-connector', 'COMMENTED']) });
+    assert.strictEqual(item.reviewState, 'commented');
+  });
+
+  test('作者が自分のスレッドに返信したレビュー（COMMENTED）は数えない', () => {
+    const item = parsePr({ latestReviews: reviews(['alice', 'COMMENTED']) });
+    assert.strictEqual(item.reviewState, 'noReviewer');
+  });
+
+  test('承認したあとにコメントしたレビュアーは、承認のまま', () => {
+    const item = parsePr({
+      latestOpinionatedReviews: reviews(['bob', 'APPROVED']),
+      latestReviews: reviews(['bob', 'COMMENTED']),
+    });
+    assert.strictEqual(item.reviewState, 'approved');
+  });
+
+  test('コメントしたレビュアーに再依頼していれば、レビュー待ち', () => {
+    const item = parsePr({
+      reviewRequests: requested({ __typename: 'User', login: 'bob' }),
+      latestReviews: reviews(['bob', 'COMMENTED']),
+    });
+    assert.strictEqual(item.reviewState, 'waiting');
+  });
+
+  test('変更の要求とコメントの両方がある時は、変更の要求', () => {
+    const item = parsePr({
+      latestOpinionatedReviews: reviews(['bob', 'CHANGES_REQUESTED']),
+      latestReviews: reviews(['bob', 'CHANGES_REQUESTED'], ['carol', 'COMMENTED']),
+    });
+    assert.strictEqual(item.reviewState, 'changesRequested');
   });
 
   test('reviewDecision の判定があれば、それも使う', () => {
