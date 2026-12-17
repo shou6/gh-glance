@@ -24,7 +24,7 @@
 - キーワードと GitHub の検索条件で、リポジトリをまたいで Issue と PR を**検索**する
 - 各行から、ブラウザーで開く、URL をコピー、`gh pr checkout` で PR をチェックアウト、ができる
 - github.com と GitHub Enterprise Server を**並べて表示**できる
-- Issue や PR を **AI に頼む**。本文、未解決のレビューコメント、レビュー、失敗している CI からプロンプトを作って AI ツールに渡す。Issue は修正、自分の PR は更新、レビュー依頼の PR はレビューとして頼む
+- Issue や PR を **AI に頼む**。本文、未解決のレビューコメント、レビュー、失敗している CI からプロンプトを作って AI ツールに渡す。Issue は修正、自分の PR は更新、レビュー依頼の PR とレビューした PR はレビューとして頼む
   - **Claude Code**：Claude Code の拡張機能で新しい会話を開き、プロンプトを入れておく。端末で Claude Code の CLI を起動することもできる
   - **Copilot Chat**：Copilot Chat をエージェントモード（または設定したモード）で開き、プロンプトを入れておく
   - **Claude**：claude.ai か Claude のデスクトップアプリを開き、プロンプトを入れておく。入らなかった時のためにコピーもする
