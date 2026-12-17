@@ -49,6 +49,8 @@ suite('parseSearchResults', () => {
       reviewDecision: 'APPROVED',
       checkState: 'SUCCESS',
       mergeable: 'MERGEABLE',
+      pendingReviewers: [],
+      reviewState: 'approved',
     });
   });
 
@@ -58,6 +60,8 @@ suite('parseSearchResults', () => {
     assert.strictEqual(item.author, undefined);
     assert.strictEqual(item.reviewDecision, undefined);
     assert.strictEqual(item.checkState, undefined);
+    assert.strictEqual(item.pendingReviewers, undefined);
+    assert.strictEqual(item.reviewState, undefined);
   });
 
   test('CI が無い PR や、レビューの判定が無い PR も読める', () => {
@@ -81,15 +85,89 @@ suite('parseSearchResults', () => {
   });
 });
 
+function requested(...reviewers: Record<string, unknown>[]): Record<string, unknown> {
+  return { nodes: reviewers.map((requestedReviewer) => ({ requestedReviewer })) };
+}
+
+function reviews(...entries: [string, string][]): Record<string, unknown> {
+  return { nodes: entries.map(([login, state]) => ({ state, author: { login } })) };
+}
+
+function parsePr(overrides: Record<string, unknown>) {
+  return parseSearchResults({
+    issueCount: 1,
+    nodes: [prNode({ reviewDecision: null, ...overrides })],
+  }).items[0];
+}
+
+suite('PR のレビューの状態', () => {
+  test('依頼先はユーザーとボットの login、チームは @組織/チーム。読めない依頼先は飛ばす', () => {
+    const item = parsePr({
+      reviewRequests: requested(
+        { __typename: 'User', login: 'bob' },
+        { __typename: 'Team', slug: 'core', organization: { login: 'acme' } },
+        { __typename: 'Bot', login: 'copilot' },
+        { __typename: 'Mannequin' }
+      ),
+    });
+    assert.deepStrictEqual(item.pendingReviewers, ['bob', '@acme/core', 'copilot']);
+    assert.strictEqual(item.reviewState, 'waiting');
+  });
+
+  test('依頼もレビューも無ければ、レビュアー未設定', () => {
+    assert.strictEqual(parsePr({}).reviewState, 'noReviewer');
+  });
+
+  test('必須レビューが無いリポジトリ（reviewDecision が null）でも、変更の要求を読む', () => {
+    const item = parsePr({
+      reviewRequests: requested({ __typename: 'User', login: 'carol' }),
+      latestOpinionatedReviews: reviews(['bob', 'CHANGES_REQUESTED'], ['dave', 'APPROVED']),
+    });
+    assert.strictEqual(item.reviewState, 'changesRequested');
+  });
+
+  test('変更を要求したレビュアーに再依頼していれば、レビュー待ち', () => {
+    const item = parsePr({
+      reviewRequests: requested({ __typename: 'User', login: 'bob' }),
+      latestOpinionatedReviews: reviews(['bob', 'CHANGES_REQUESTED']),
+    });
+    assert.strictEqual(item.reviewState, 'waiting');
+  });
+
+  test('承認のレビューがあり、待ちが無ければ承認済み', () => {
+    const item = parsePr({ latestOpinionatedReviews: reviews(['bob', 'APPROVED']) });
+    assert.strictEqual(item.reviewState, 'approved');
+  });
+
+  test('承認があっても、ほかの依頼先が残っていればレビュー待ち', () => {
+    const item = parsePr({
+      reviewRequests: requested({ __typename: 'User', login: 'carol' }),
+      latestOpinionatedReviews: reviews(['bob', 'APPROVED']),
+    });
+    assert.strictEqual(item.reviewState, 'waiting');
+  });
+
+  test('reviewDecision の判定があれば、それも使う', () => {
+    assert.strictEqual(
+      parsePr({ reviewDecision: 'CHANGES_REQUESTED' }).reviewState,
+      'changesRequested'
+    );
+    assert.strictEqual(parsePr({ reviewDecision: 'APPROVED' }).reviewState, 'approved');
+  });
+});
+
 suite('parseDashboardResponse', () => {
-  test('5 つの検索結果を、一覧の順に振り分ける', () => {
+  test('8 つの検索結果を、一覧の順に振り分ける', () => {
     const data = {
       data: {
         c0: { issueCount: 1, nodes: [prNode()] },
         c1: { issueCount: 0, nodes: [] },
         c2: { issueCount: 0, nodes: [] },
-        c3: { issueCount: 1, nodes: [issueNode] },
+        c3: { issueCount: 0, nodes: [] },
         c4: { issueCount: 0, nodes: [] },
+        c5: { issueCount: 1, nodes: [issueNode] },
+        c6: { issueCount: 0, nodes: [] },
+        c7: { issueCount: 1, nodes: [issueNode] },
       },
     };
     const { categories, warnings } = parseDashboardResponse(JSON.stringify(data));
@@ -100,8 +178,11 @@ suite('parseDashboardResponse', () => {
         ['reviewRequests', 1],
         ['createdPullRequests', 0],
         ['assignedPullRequests', 0],
+        ['reviewedPullRequests', 0],
+        ['mentionedPullRequests', 0],
         ['createdIssues', 1],
         ['assignedIssues', 0],
+        ['mentionedIssues', 1],
       ]
     );
   });

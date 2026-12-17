@@ -35,14 +35,14 @@ suite('diffDashboards', () => {
 
   test('自分の PR の CI が失敗に変わった、承認された、変更を求められた', () => {
     const a = pr({ url: 'a', number: 1, checkState: 'PENDING' });
-    const b = pr({ url: 'b', number: 2, reviewDecision: 'REVIEW_REQUIRED' });
-    const c = pr({ url: 'c', number: 3 });
+    const b = pr({ url: 'b', number: 2, reviewState: 'waiting' });
+    const c = pr({ url: 'c', number: 3, reviewState: 'noReviewer' });
     const prev = categories({ createdPullRequests: [a, b, c] });
     const next = categories({
       createdPullRequests: [
         { ...a, checkState: 'FAILURE' },
-        { ...b, reviewDecision: 'APPROVED' },
-        { ...c, reviewDecision: 'CHANGES_REQUESTED' },
+        { ...b, reviewState: 'approved' },
+        { ...c, reviewState: 'changesRequested' },
       ],
     });
     assert.deepStrictEqual(
@@ -56,12 +56,28 @@ suite('diffDashboards', () => {
   });
 
   test('前回から状態が変わっていなければ通知しない。新しく作った PR の状態も通知しない', () => {
-    const failing = pr({ url: 'a', checkState: 'FAILURE', reviewDecision: 'APPROVED' });
+    const failing = pr({ url: 'a', checkState: 'FAILURE', reviewState: 'approved' });
     const prev = categories({ createdPullRequests: [failing] });
     const next = categories({
       createdPullRequests: [failing, pr({ url: 'new', checkState: 'FAILURE' })],
     });
     assert.deepStrictEqual(diffDashboards(prev, next), []);
+  });
+
+  test('新しくメンションされた PR と Issue。レビューした PR の増減は通知しない', () => {
+    const prev = categories({ mentionedIssues: [issue()] });
+    const next = categories({
+      mentionedIssues: [issue(), issue({ url: 'i2', number: 6 })],
+      mentionedPullRequests: [pr()],
+      reviewedPullRequests: [pr({ url: 'r', number: 20 })],
+    });
+    assert.deepStrictEqual(
+      diffDashboards(prev, next).map((e) => [e.type, e.item.number]),
+      [
+        ['mentioned', 12],
+        ['mentioned', 6],
+      ]
+    );
   });
 
   test('ERROR から FAILURE への変化は、失敗のままなので通知しない', () => {

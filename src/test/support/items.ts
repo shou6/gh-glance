@@ -34,14 +34,17 @@ export function issue(overrides: Partial<WorkItem> = {}): WorkItem {
   };
 }
 
-/** 5 つの一覧のうち、指定したものだけに項目を入れる */
+/** 8 つの一覧のうち、指定したものだけに項目を入れる */
 export function categories(items: Partial<Record<CategoryId, WorkItem[]>>): CategoryResult[] {
   const ids: CategoryId[] = [
     'reviewRequests',
     'createdPullRequests',
     'assignedPullRequests',
+    'reviewedPullRequests',
+    'mentionedPullRequests',
     'createdIssues',
     'assignedIssues',
+    'mentionedIssues',
   ];
   return ids.map((id) => ({ id, items: items[id] ?? [], totalCount: (items[id] ?? []).length }));
 }
