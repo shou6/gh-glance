@@ -3,6 +3,7 @@ import type {
   CheckState,
   Mergeable,
   ReviewDecision,
+  ReviewState,
   SearchResult,
   WorkItem,
 } from './model';
@@ -47,6 +48,57 @@ function checkState(commits: unknown): CheckState | undefined {
   ] as const);
 }
 
+/** レビューの依頼先。読めない依頼先（Mannequin など）は飛ばす */
+function pendingReviewers(reviewRequests: unknown): string[] {
+  return nodes(reviewRequests)
+    .map((request) => {
+      const reviewer = isObject(request) ? request.requestedReviewer : undefined;
+      if (!isObject(reviewer)) {
+        return '';
+      }
+      if (reviewer.__typename === 'Team') {
+        const org = login(reviewer.organization);
+        const slug = str(reviewer.slug);
+        return org && slug ? '@' + org + '/' + slug : '';
+      }
+      return str(reviewer.login);
+    })
+    .filter((name) => name !== '');
+}
+
+/** レビュアーごとの最新のレビュー（承認か変更の要求） */
+function latestReviews(value: unknown): { author: string; state: string }[] {
+  return nodes(value).flatMap((review) => {
+    const author = isObject(review) ? login(review.author) : undefined;
+    return isObject(review) && author ? [{ author, state: str(review.state) }] : [];
+  });
+}
+
+/**
+ * PR のレビューの進み具合。
+ * 変更を要求したレビュアーにもう一度依頼している時は、その要求は対応済みとみなして待ちにする
+ */
+function reviewStateOf(
+  decision: ReviewDecision | undefined,
+  pending: string[],
+  reviews: { author: string; state: string }[]
+): ReviewState {
+  const open = reviews.filter((review) => !pending.includes(review.author));
+  if (
+    decision === 'CHANGES_REQUESTED' ||
+    open.some((review) => review.state === 'CHANGES_REQUESTED')
+  ) {
+    return 'changesRequested';
+  }
+  if (pending.length > 0) {
+    return 'waiting';
+  }
+  if (decision === 'APPROVED' || open.some((review) => review.state === 'APPROVED')) {
+    return 'approved';
+  }
+  return 'noReviewer';
+}
+
 function parseItem(node: unknown): WorkItem | undefined {
   if (!isObject(node) || (node.__typename !== 'Issue' && node.__typename !== 'PullRequest')) {
     return undefined;
@@ -86,6 +138,12 @@ function parseItem(node: unknown): WorkItem | undefined {
     if (mergeable) {
       item.mergeable = mergeable;
     }
+    item.pendingReviewers = pendingReviewers(node.reviewRequests);
+    item.reviewState = reviewStateOf(
+      reviewDecision,
+      item.pendingReviewers,
+      latestReviews(node.latestOpinionatedReviews)
+    );
   }
   return item.url === '' ? undefined : item;
 }
@@ -125,7 +183,7 @@ export function parseGraphQLBody(body: string): GraphQLBody {
   return { data: json.data, warnings: [...new Set(errors)] };
 }
 
-/** buildDashboardRequest の応答を、5 つの一覧に振り分ける */
+/** buildDashboardRequest の応答を、CATEGORIES の一覧に振り分ける */
 export function parseDashboardResponse(body: string): {
   categories: CategoryResult[];
   warnings: string[];

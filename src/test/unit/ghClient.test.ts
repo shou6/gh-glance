@@ -32,7 +32,7 @@ suite('GhClient.fetchDashboard', () => {
       includeTeamReviewRequests: true,
       maxItems: 25,
     });
-    assert.strictEqual(categories.length, 5);
+    assert.strictEqual(categories.length, 8);
     const { file, args } = calls[0];
     assert.strictEqual(file, 'gh');
     assert.deepStrictEqual(args.slice(0, 4), ['api', 'graphql', '--hostname', 'ghe.example.com']);

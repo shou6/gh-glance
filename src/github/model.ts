@@ -3,11 +3,20 @@ export type CategoryId =
   | 'reviewRequests'
   | 'createdPullRequests'
   | 'assignedPullRequests'
+  | 'reviewedPullRequests'
+  | 'mentionedPullRequests'
   | 'createdIssues'
-  | 'assignedIssues';
+  | 'assignedIssues'
+  | 'mentionedIssues';
 
 /** PR のレビューの判定（GitHub の reviewDecision） */
 export type ReviewDecision = 'APPROVED' | 'CHANGES_REQUESTED' | 'REVIEW_REQUIRED';
+
+/**
+ * PR のレビューの進み具合。reviewDecision は必須レビューのあるリポジトリでしか値が入らないので、
+ * 依頼先とレビュアーごとの最新のレビューから決める
+ */
+export type ReviewState = 'changesRequested' | 'waiting' | 'approved' | 'noReviewer';
 
 /** PR の最新のコミットの CI の結果（GitHub の statusCheckRollup.state） */
 export type CheckState = 'SUCCESS' | 'FAILURE' | 'ERROR' | 'PENDING' | 'EXPECTED';
@@ -33,6 +42,9 @@ export interface WorkItem {
   reviewDecision?: ReviewDecision;
   checkState?: CheckState;
   mergeable?: Mergeable;
+  /** まだレビューしていない依頼先。ユーザーとボットは login、チームは @組織/チーム */
+  pendingReviewers?: string[];
+  reviewState?: ReviewState;
 }
 
 /** 検索 1 回分の結果 */

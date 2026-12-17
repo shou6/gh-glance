@@ -62,6 +62,9 @@ h1 .number { color: var(--vscode-descriptionForeground); font-weight: 400; }
 .layout { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px 32px; padding: 20px 28px 40px; }
 .main { flex: 999 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
 .rail { flex: 1 1 260px; min-width: 0; max-width: 100%; display: flex; flex-direction: column; gap: 16px; }
+@media (min-width: 828px) {
+  .rail { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; }
+}
 section > h2 { margin: 0 0 8px; font-size: 1.05em; font-weight: 600; display: flex; align-items: center; gap: 8px; }
 .count { padding: 0 7px; border-radius: 999px; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); font-size: 0.85em; font-weight: 400; }
 .card { border: 1px solid var(--vscode-panel-border); border-radius: 6px; overflow: hidden; }

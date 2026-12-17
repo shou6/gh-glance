@@ -6,7 +6,8 @@ export type ChangeEvent =
   | { type: 'assigned'; item: WorkItem }
   | { type: 'checksFailed'; item: WorkItem }
   | { type: 'approved'; item: WorkItem }
-  | { type: 'changesRequested'; item: WorkItem };
+  | { type: 'changesRequested'; item: WorkItem }
+  | { type: 'mentioned'; item: WorkItem };
 
 function itemsOf(categories: CategoryResult[], id: CategoryId): WorkItem[] {
   return categories.find((c) => c.id === id)?.items ?? [];
@@ -64,11 +65,21 @@ export function diffDashboards(
     if (isFailing(item.checkState) && !isFailing(old.checkState)) {
       events.push({ type: 'checksFailed', item });
     }
-    if (item.reviewDecision !== old.reviewDecision) {
-      if (item.reviewDecision === 'APPROVED') {
+    if (item.reviewState !== old.reviewState) {
+      if (item.reviewState === 'approved') {
         events.push({ type: 'approved', item });
-      } else if (item.reviewDecision === 'CHANGES_REQUESTED') {
+      } else if (item.reviewState === 'changesRequested') {
         events.push({ type: 'changesRequested', item });
+      }
+    }
+  }
+
+  // レビューした PR は、増えても減っても自分の対応は要らないので知らせない
+  for (const id of ['mentionedPullRequests', 'mentionedIssues'] as const) {
+    const known = urls(prev, id);
+    for (const item of itemsOf(next, id)) {
+      if (!known.has(item.url)) {
+        events.push({ type: 'mentioned', item });
       }
     }
   }
