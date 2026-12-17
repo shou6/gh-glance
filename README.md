@@ -12,17 +12,19 @@ See at a glance the issues and pull requests that need you, with review and CI s
 
 ## Features
 
-- **Five lists** in two views of the **GH Glance** sidebar, newest first:
-  - **Pull Requests**: Review Requests (to you, and optionally to your teams), My Pull Requests, Assigned Pull Requests
-  - **Issues**: My Issues, Assigned Issues
+- **Eight lists** in two views of the **GH Glance** sidebar, newest first:
+  - **Pull Requests**: Review Requests (to you, and optionally to your teams), My Pull Requests, Assigned Pull Requests, Reviewed Pull Requests (reviewed by you and not requested again), Mentioned Pull Requests
+  - **Issues**: My Issues, Assigned Issues, Mentioned Issues. The issue lists start collapsed
+  - Assigned and mentioned lists leave out what you opened yourself, and mentioned pull requests leave out review requests
+- **My Pull Requests are grouped by review**: Needs Your Action (changes requested, or review comments only), Waiting for Review (with the pending reviewers), Approved and No Reviewers. This works in repositories without required reviews too.
 - **Lists only the repositories open in the window** by default. Use the filter button in the sidebar title to switch to all repositories. When no repository folder is open, all repositories are listed. While one repository is listed, items omit the repository name. Notifications cover all repositories either way.
 - **Status at a glance** for pull requests: draft, approved, changes requested, CI failed or running, and merge conflicts. Icons turn red, orange, yellow or green so you can see what needs action first. Hover for details.
-- **Notifications** when a review is requested, something is assigned to you, or CI, approval or change requests change on your pull requests.
+- **Notifications** when a review is requested, something is assigned to you, you are mentioned, or CI, approval or change requests change on your pull requests.
 - **Status bar and badge** with the number of review requests and of your pull requests that need attention.
 - **Search** issues and pull requests across repositories with keywords and GitHub search qualifiers.
 - **Actions** on each item: open in browser, copy URL, and check out a pull request with `gh pr checkout`.
 - **Multiple hosts**: show github.com and your GitHub Enterprise Server side by side.
-- **Ask AI**: hand an issue or pull request to an AI tool with a prompt built from its description, unresolved review comments, reviews and failing CI checks. Issues are sent as a fix request, your pull requests as an update request, and review requests as a review request.
+- **Ask AI**: hand an issue or pull request to an AI tool with a prompt built from its description, unresolved review comments, reviews and failing CI checks. Issues are sent as a fix request, your pull requests as an update request, and review requests and pull requests you reviewed as a review request.
   - **Claude Code**: opens a new conversation in the Claude Code extension with the prompt filled in, or starts the Claude Code CLI in a terminal.
   - **Copilot Chat**: opens Copilot Chat in agent mode (or the mode you set) with the prompt filled in.
   - **Claude**: opens claude.ai or the Claude desktop app with the prompt filled in, and also copies the prompt in case it is not filled in.

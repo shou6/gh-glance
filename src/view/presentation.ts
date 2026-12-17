@@ -3,6 +3,7 @@ import type {
   CategoryResult,
   CheckState,
   ReviewDecision,
+  ReviewState,
   WorkItem,
 } from '../github/model';
 import type { ChangeEvent } from '../notify/diff';
@@ -19,10 +20,76 @@ export function categoryLabel(t: Translate, id: CategoryId): string {
       return t('My Pull Requests');
     case 'assignedPullRequests':
       return t('Assigned Pull Requests');
+    case 'reviewedPullRequests':
+      return t('Reviewed Pull Requests');
+    case 'mentionedPullRequests':
+      return t('Mentioned Pull Requests');
     case 'createdIssues':
       return t('My Issues');
     case 'assignedIssues':
       return t('Assigned Issues');
+    case 'mentionedIssues':
+      return t('Mentioned Issues');
+  }
+}
+
+function isIssueCategory(id: CategoryId): boolean {
+  return id === 'createdIssues' || id === 'assignedIssues' || id === 'mentionedIssues';
+}
+
+/** 一覧を開いて出すか。Issue は古いものが溜まりやすいので、既定で閉じる */
+export function categoryExpanded(id: CategoryId): boolean {
+  return !isIssueCategory(id);
+}
+
+/** 自分の PR の分類。変更の要求とコメントは、どちらも自分の対応を待っているのでまとめる */
+export type ReviewGroupId = 'needsAction' | 'waiting' | 'approved' | 'noReviewer';
+
+function reviewGroupOf(state: ReviewState | undefined): ReviewGroupId {
+  switch (state) {
+    case 'changesRequested':
+    case 'commented':
+      return 'needsAction';
+    case 'waiting':
+    case 'approved':
+      return state;
+    default:
+      return 'noReviewer';
+  }
+}
+
+/** 自分の PR を分ける順。対応が要るものを先に置く */
+const REVIEW_GROUP_ORDER: readonly ReviewGroupId[] = [
+  'needsAction',
+  'waiting',
+  'approved',
+  'noReviewer',
+];
+
+export interface ReviewGroup {
+  id: ReviewGroupId;
+  items: WorkItem[];
+}
+
+/** 自分の PR をレビューの進み具合で分ける。項目の無い分類は返さない */
+export function reviewGroups(items: WorkItem[]): ReviewGroup[] {
+  return REVIEW_GROUP_ORDER.map((id) => ({
+    id,
+    items: items.filter((item) => reviewGroupOf(item.reviewState) === id),
+  })).filter((group) => group.items.length > 0);
+}
+
+/** 自分の PR の分類の名前 */
+export function reviewGroupLabel(t: Translate, id: ReviewGroupId): string {
+  switch (id) {
+    case 'needsAction':
+      return t('Needs Your Action');
+    case 'waiting':
+      return t('Waiting for Review');
+    case 'approved':
+      return t('Approved');
+    case 'noReviewer':
+      return t('No Reviewers');
   }
 }
 
@@ -63,6 +130,21 @@ export function reviewText(t: Translate, decision: ReviewDecision): string {
   }
 }
 
+function reviewStateText(t: Translate, state: ReviewState): string {
+  switch (state) {
+    case 'changesRequested':
+      return t('Changes requested');
+    case 'commented':
+      return t('Review comments');
+    case 'waiting':
+      return t('Waiting for review');
+    case 'approved':
+      return t('Approved');
+    case 'noReviewer':
+      return t('No reviewers');
+  }
+}
+
 function isFailing(state: CheckState | undefined): boolean {
   return state === 'FAILURE' || state === 'ERROR';
 }
@@ -87,8 +169,7 @@ export type ViewKind = 'pullRequests' | 'issues';
 
 /** 一覧に出す種類だけを、並び順を保って取り出す */
 export function categoriesForView(view: ViewKind, categories: CategoryResult[]): CategoryResult[] {
-  const isIssues = (id: CategoryId) => id === 'createdIssues' || id === 'assignedIssues';
-  return categories.filter((category) => isIssues(category.id) === (view === 'issues'));
+  return categories.filter((category) => isIssueCategory(category.id) === (view === 'issues'));
 }
 
 /** 一覧の行の右側に出す説明。状態は対応が要るものだけを出す */
@@ -96,15 +177,27 @@ export function itemDescription(
   t: Translate,
   item: WorkItem,
   now: Date,
-  options: { hideRepository?: boolean } = {}
+  options: { hideRepository?: boolean; showPendingReviewers?: boolean } = {}
 ): string {
   const parts = [options.hideRepository ? '#' + item.number : reference(item)];
   if (item.kind === 'pullRequest') {
     if (item.isDraft) {
       parts.push(t('Draft'));
     }
-    if (item.reviewDecision === 'APPROVED' || item.reviewDecision === 'CHANGES_REQUESTED') {
-      parts.push(reviewText(t, item.reviewDecision));
+    if (
+      item.reviewState === 'approved' ||
+      item.reviewState === 'changesRequested' ||
+      item.reviewState === 'commented'
+    ) {
+      parts.push(reviewStateText(t, item.reviewState));
+    }
+    if (
+      options.showPendingReviewers &&
+      item.reviewState === 'waiting' &&
+      item.pendingReviewers &&
+      item.pendingReviewers.length > 0
+    ) {
+      parts.push(item.pendingReviewers.join(', '));
     }
     if (isFailing(item.checkState)) {
       parts.push(t('CI failed'));
@@ -140,13 +233,13 @@ export function itemIcon(item: WorkItem): ItemIcon {
   if (isFailing(item.checkState) || item.mergeable === 'CONFLICTING') {
     return { id, color: 'charts.red' };
   }
-  if (item.reviewDecision === 'CHANGES_REQUESTED') {
+  if (item.reviewState === 'changesRequested' || item.reviewState === 'commented') {
     return { id, color: 'charts.orange' };
   }
   if (isRunning(item.checkState)) {
     return { id, color: 'charts.yellow' };
   }
-  if (item.reviewDecision === 'APPROVED') {
+  if (item.reviewState === 'approved') {
     return { id, color: 'charts.green' };
   }
   return { id };
@@ -170,8 +263,11 @@ export function itemTooltip(t: Translate, item: WorkItem, now: Date): string {
     if (item.isDraft) {
       lines.push(t('Draft'));
     }
-    if (item.reviewDecision) {
-      lines.push(t('Review: {0}', reviewText(t, item.reviewDecision)));
+    if (item.reviewState) {
+      lines.push(t('Review: {0}', reviewStateText(t, item.reviewState)));
+    }
+    if (item.pendingReviewers && item.pendingReviewers.length > 0) {
+      lines.push(t('Reviewers: {0}', item.pendingReviewers.join(', ')));
     }
     if (item.checkState) {
       lines.push(t('Checks: {0}', checksText(t, item.checkState)));
@@ -210,6 +306,10 @@ export function notificationMessage(t: Translate, event: ChangeEvent): string {
       return t('Approved: {0}', target);
     case 'changesRequested':
       return t('Changes requested: {0}', target);
+    case 'commented':
+      return t('Review comments: {0}', target);
+    case 'mentioned':
+      return t('Mentioned you: {0}', target);
   }
 }
 
@@ -227,7 +327,8 @@ export function summarize(categories: CategoryResult[]): Summary {
     (item) =>
       !item.isDraft &&
       (isFailing(item.checkState) ||
-        item.reviewDecision === 'CHANGES_REQUESTED' ||
+        item.reviewState === 'changesRequested' ||
+        item.reviewState === 'commented' ||
         item.mergeable === 'CONFLICTING')
   ).length;
   return { reviewRequests: find('reviewRequests')?.totalCount ?? 0, needsAttention };

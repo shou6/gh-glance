@@ -3,6 +3,7 @@ import type {
   CheckState,
   Mergeable,
   ReviewDecision,
+  ReviewState,
   SearchResult,
   WorkItem,
 } from './model';
@@ -47,6 +48,74 @@ function checkState(commits: unknown): CheckState | undefined {
   ] as const);
 }
 
+/** レビューの依頼先。読めない依頼先（Mannequin など）は飛ばす */
+function pendingReviewers(reviewRequests: unknown): string[] {
+  return nodes(reviewRequests)
+    .map((request) => {
+      const reviewer = isObject(request) ? request.requestedReviewer : undefined;
+      if (!isObject(reviewer)) {
+        return '';
+      }
+      if (reviewer.__typename === 'Team') {
+        const org = login(reviewer.organization);
+        const slug = str(reviewer.slug);
+        return org && slug ? '@' + org + '/' + slug : '';
+      }
+      return str(reviewer.login);
+    })
+    .filter((name) => name !== '');
+}
+
+/** レビュアーごとの最新のレビュー（承認か変更の要求） */
+function latestReviews(value: unknown): { author: string; state: string }[] {
+  return nodes(value).flatMap((review) => {
+    const author = isObject(review) ? login(review.author) : undefined;
+    return isObject(review) && author ? [{ author, state: str(review.state) }] : [];
+  });
+}
+
+/**
+ * PR のレビューの進み具合。
+ * もう一度依頼しているレビュアーの変更の要求やコメントは、対応済みとみなして待ちにする。
+ * コメントだけのレビューは、GitHub が依頼を外すので、待ちにも承認にも入らない。
+ * 作者が自分のスレッドに返信した時のレビューは数えない
+ */
+function reviewStateOf(
+  decision: ReviewDecision | undefined,
+  author: string | undefined,
+  pending: string[],
+  opinionated: { author: string; state: string }[],
+  latest: { author: string; state: string }[]
+): ReviewState {
+  const isOpen = (review: { author: string }) =>
+    review.author !== author && !pending.includes(review.author);
+  const decided = opinionated.filter(isOpen);
+  if (
+    decision === 'CHANGES_REQUESTED' ||
+    decided.some((review) => review.state === 'CHANGES_REQUESTED')
+  ) {
+    return 'changesRequested';
+  }
+  // 承認したあとのコメントは、承認を取り消すものではない
+  const approvers = new Set(
+    decided.filter((review) => review.state === 'APPROVED').map((review) => review.author)
+  );
+  if (
+    latest.some(
+      (review) => isOpen(review) && review.state === 'COMMENTED' && !approvers.has(review.author)
+    )
+  ) {
+    return 'commented';
+  }
+  if (pending.length > 0) {
+    return 'waiting';
+  }
+  if (decision === 'APPROVED' || approvers.size > 0) {
+    return 'approved';
+  }
+  return 'noReviewer';
+}
+
 function parseItem(node: unknown): WorkItem | undefined {
   if (!isObject(node) || (node.__typename !== 'Issue' && node.__typename !== 'PullRequest')) {
     return undefined;
@@ -86,6 +155,14 @@ function parseItem(node: unknown): WorkItem | undefined {
     if (mergeable) {
       item.mergeable = mergeable;
     }
+    item.pendingReviewers = pendingReviewers(node.reviewRequests);
+    item.reviewState = reviewStateOf(
+      reviewDecision,
+      item.author,
+      item.pendingReviewers,
+      latestReviews(node.latestOpinionatedReviews),
+      latestReviews(node.latestReviews)
+    );
   }
   return item.url === '' ? undefined : item;
 }
@@ -125,7 +202,7 @@ export function parseGraphQLBody(body: string): GraphQLBody {
   return { data: json.data, warnings: [...new Set(errors)] };
 }
 
-/** buildDashboardRequest の応答を、5 つの一覧に振り分ける */
+/** buildDashboardRequest の応答を、CATEGORIES の一覧に振り分ける */
 export function parseDashboardResponse(body: string): {
   categories: CategoryResult[];
   warnings: string[];

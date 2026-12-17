@@ -23,38 +23,47 @@ suite('searchString', () => {
 });
 
 suite('CATEGORIES', () => {
-  test('5 つの一覧を、レビュー依頼から順に持つ', () => {
+  test('8 つの一覧を、レビュー依頼から順に持つ', () => {
     assert.deepStrictEqual(
       CATEGORIES.map((c) => c.id),
       [
         'reviewRequests',
         'createdPullRequests',
         'assignedPullRequests',
+        'reviewedPullRequests',
+        'mentionedPullRequests',
         'createdIssues',
         'assignedIssues',
+        'mentionedIssues',
       ]
     );
   });
 });
 
 suite('buildDashboardRequest', () => {
-  test('5 つの検索を 1 回の GraphQL にまとめ、検索語は変数で渡す', () => {
+  test('8 つの検索を 1 回の GraphQL にまとめ、検索語は変数で渡す', () => {
     const request = buildDashboardRequest({
       extraQualifiers: '',
       includeTeamReviewRequests: true,
       maxItems: 30,
     });
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 8; i++) {
       assert.match(request.query, new RegExp('c' + i + ': search\\(query: \\$q' + i));
     }
     assert.strictEqual(request.variables.first, 30);
-    assert.strictEqual(
-      request.variables.q0,
-      'is:pr is:open review-requested:@me archived:false sort:updated-desc'
-    );
-    assert.strictEqual(
-      request.variables.q4,
-      'is:issue is:open assignee:@me archived:false sort:updated-desc'
+    const suffix = ' archived:false sort:updated-desc';
+    assert.deepStrictEqual(
+      [0, 1, 2, 3, 4, 5, 6, 7].map((i) => request.variables['q' + i]),
+      [
+        'is:pr is:open review-requested:@me' + suffix,
+        'is:pr is:open author:@me' + suffix,
+        'is:pr is:open assignee:@me -author:@me' + suffix,
+        'is:pr is:open reviewed-by:@me -author:@me -review-requested:@me' + suffix,
+        'is:pr is:open mentions:@me -author:@me -assignee:@me -review-requested:@me' + suffix,
+        'is:issue is:open author:@me' + suffix,
+        'is:issue is:open assignee:@me -author:@me' + suffix,
+        'is:issue is:open mentions:@me -author:@me -assignee:@me' + suffix,
+      ]
     );
   });
 
@@ -75,6 +84,18 @@ suite('buildDashboardRequest', () => {
     });
     assert.match(query, /reviewDecision/);
     assert.match(query, /statusCheckRollup/);
+  });
+
+  test('PR のレビューの依頼先と、レビュアーごとの最新のレビューを取る', () => {
+    const { query } = buildDashboardRequest({
+      extraQualifiers: '',
+      includeTeamReviewRequests: true,
+      maxItems: 30,
+    });
+    assert.match(query, /reviewRequests\(first: 10\)/);
+    assert.match(query, /requestedReviewer/);
+    assert.match(query, /latestOpinionatedReviews\(first: 10\)/);
+    assert.match(query, /latestReviews\(first: 10\)/);
   });
 });
 

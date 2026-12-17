@@ -4,11 +4,14 @@ import {
   categoryDescription,
   categoryLabel,
   categoriesForView,
+  categoryExpanded,
   formatRelativeTime,
   itemDescription,
   itemIcon,
   itemTooltip,
   notificationMessage,
+  reviewGroupLabel,
+  reviewGroups,
   summarize,
 } from '../../view/presentation';
 import { categories, issue, pr } from '../support/items';
@@ -24,6 +27,9 @@ suite('categoryLabel / categoryDescription', () => {
   test('一覧の名前', () => {
     assert.strictEqual(categoryLabel(t, 'reviewRequests'), 'Review Requests');
     assert.strictEqual(categoryLabel(t, 'assignedIssues'), 'Assigned Issues');
+    assert.strictEqual(categoryLabel(t, 'reviewedPullRequests'), 'Reviewed Pull Requests');
+    assert.strictEqual(categoryLabel(t, 'mentionedPullRequests'), 'Mentioned Pull Requests');
+    assert.strictEqual(categoryLabel(t, 'mentionedIssues'), 'Mentioned Issues');
   });
 
   test('件数。表示しきれない時は、表示数と総数を並べる', () => {
@@ -45,7 +51,7 @@ suite('itemDescription', () => {
 
   test('PR はレビューと CI の状態を足す', () => {
     const item = pr({
-      reviewDecision: 'APPROVED',
+      reviewState: 'approved',
       checkState: 'FAILURE',
       updatedAt: '2026-12-15T09:00:00Z',
     });
@@ -60,22 +66,96 @@ suite('itemDescription', () => {
     assert.strictEqual(itemDescription(t, item, NOW), 'acme/web#12 · Draft · Conflicts · just now');
   });
 
+  test('変更の要求を示す。reviewDecision が無くても reviewState で判定する', () => {
+    const item = pr({ reviewState: 'changesRequested', updatedAt: '2026-12-15T09:00:00Z' });
+    assert.strictEqual(itemDescription(t, item, NOW), 'acme/web#12 · Changes requested · 3h ago');
+  });
+
+  test('コメントだけのレビューを受けたことを示す', () => {
+    const item = pr({ reviewState: 'commented', updatedAt: '2026-12-15T09:00:00Z' });
+    assert.strictEqual(itemDescription(t, item, NOW), 'acme/web#12 · Review comments · 3h ago');
+  });
+
+  test('依頼先を出す指定の時は、レビュー待ちの PR に依頼先を並べる', () => {
+    const item = pr({
+      reviewState: 'waiting',
+      pendingReviewers: ['bob', '@acme/core'],
+      updatedAt: '2026-12-15T09:00:00Z',
+    });
+    assert.strictEqual(
+      itemDescription(t, item, NOW, { showPendingReviewers: true }),
+      'acme/web#12 · bob, @acme/core · 3h ago'
+    );
+    assert.strictEqual(itemDescription(t, item, NOW), 'acme/web#12 · 3h ago');
+  });
+
   test('リポジトリを省く時は番号だけにする', () => {
     assert.strictEqual(itemDescription(t, issue(), NOW, { hideRepository: true }), '#5 · 14d ago');
   });
 });
 
 suite('categoriesForView', () => {
-  test('PR の一覧にはレビュー依頼と PR の 3 つ、Issue の一覧には Issue の 2 つを出す', () => {
+  test('PR の一覧にはレビュー依頼と PR の 5 つ、Issue の一覧には Issue の 3 つを出す', () => {
     const all = categories({});
     assert.deepStrictEqual(
       categoriesForView('pullRequests', all).map((c) => c.id),
-      ['reviewRequests', 'createdPullRequests', 'assignedPullRequests']
+      [
+        'reviewRequests',
+        'createdPullRequests',
+        'assignedPullRequests',
+        'reviewedPullRequests',
+        'mentionedPullRequests',
+      ]
     );
     assert.deepStrictEqual(
       categoriesForView('issues', all).map((c) => c.id),
-      ['createdIssues', 'assignedIssues']
+      ['createdIssues', 'assignedIssues', 'mentionedIssues']
     );
+  });
+});
+
+suite('categoryExpanded', () => {
+  test('PR の一覧は開き、古いものが溜まりやすい Issue の一覧は既定で閉じる', () => {
+    assert.strictEqual(categoryExpanded('reviewRequests'), true);
+    assert.strictEqual(categoryExpanded('createdPullRequests'), true);
+    assert.strictEqual(categoryExpanded('mentionedPullRequests'), true);
+    assert.strictEqual(categoryExpanded('createdIssues'), false);
+    assert.strictEqual(categoryExpanded('assignedIssues'), false);
+    assert.strictEqual(categoryExpanded('mentionedIssues'), false);
+  });
+});
+
+suite('reviewGroups', () => {
+  test('対応が必要（変更の要求とコメント）、レビュー待ち、承認済み、レビュアー未設定の順に分け、空の分類は出さない', () => {
+    const groups = reviewGroups([
+      pr({ url: 'a', reviewState: 'approved' }),
+      pr({ url: 'b', reviewState: 'waiting' }),
+      pr({ url: 'c', reviewState: 'changesRequested' }),
+      pr({ url: 'd', reviewState: 'waiting' }),
+      pr({ url: 'e', reviewState: 'commented' }),
+    ]);
+    assert.deepStrictEqual(
+      groups.map((g) => [g.id, g.items.map((item) => item.url)]),
+      [
+        ['needsAction', ['c', 'e']],
+        ['waiting', ['b', 'd']],
+        ['approved', ['a']],
+      ]
+    );
+  });
+
+  test('状態の無い項目はレビュアー未設定にする', () => {
+    assert.deepStrictEqual(
+      reviewGroups([pr()]).map((g) => g.id),
+      ['noReviewer']
+    );
+  });
+
+  test('小分類の名前', () => {
+    assert.strictEqual(reviewGroupLabel(t, 'needsAction'), 'Needs Your Action');
+    assert.strictEqual(reviewGroupLabel(t, 'waiting'), 'Waiting for Review');
+    assert.strictEqual(reviewGroupLabel(t, 'approved'), 'Approved');
+    assert.strictEqual(reviewGroupLabel(t, 'noReviewer'), 'No Reviewers');
   });
 });
 
@@ -92,17 +172,15 @@ suite('itemIcon', () => {
 
   test('CI の失敗と競合は赤、変更の要求は橙、CI の実行中は黄、承認済みは緑', () => {
     assert.strictEqual(
-      itemIcon(pr({ checkState: 'ERROR', reviewDecision: 'APPROVED' })).color,
+      itemIcon(pr({ checkState: 'ERROR', reviewState: 'approved' })).color,
       'charts.red'
     );
     assert.strictEqual(itemIcon(pr({ mergeable: 'CONFLICTING' })).color, 'charts.red');
-    assert.strictEqual(
-      itemIcon(pr({ reviewDecision: 'CHANGES_REQUESTED' })).color,
-      'charts.orange'
-    );
+    assert.strictEqual(itemIcon(pr({ reviewState: 'changesRequested' })).color, 'charts.orange');
+    assert.strictEqual(itemIcon(pr({ reviewState: 'commented' })).color, 'charts.orange');
     assert.strictEqual(itemIcon(pr({ checkState: 'PENDING' })).color, 'charts.yellow');
     assert.strictEqual(
-      itemIcon(pr({ reviewDecision: 'APPROVED', checkState: 'SUCCESS' })).color,
+      itemIcon(pr({ reviewState: 'approved', checkState: 'SUCCESS' })).color,
       'charts.green'
     );
     assert.strictEqual(itemIcon(pr()).color, undefined);
@@ -115,7 +193,8 @@ suite('itemTooltip', () => {
       t,
       pr({
         labels: ['bug', 'ui'],
-        reviewDecision: 'REVIEW_REQUIRED',
+        reviewState: 'waiting',
+        pendingReviewers: ['bob', '@acme/core'],
         checkState: 'SUCCESS',
         commentCount: 2,
       }),
@@ -123,7 +202,8 @@ suite('itemTooltip', () => {
     );
     assert.match(text, /^\*\*Add search\*\* {2}\n/);
     assert.match(text, /acme\/web#12 by @alice/);
-    assert.match(text, /Review: Review required/);
+    assert.match(text, /Review: Waiting for review/);
+    assert.match(text, /Reviewers: bob, @acme\/core/);
     assert.match(text, /Checks: Passed/);
     assert.match(text, /Labels: `bug` `ui`/);
     assert.match(text, /Comments: 2/);
@@ -180,6 +260,14 @@ suite('notificationMessage', () => {
       notificationMessage(t, { type: 'assigned', item: issue() }),
       'Assigned to you: acme/web#5 Crash on start'
     );
+    assert.strictEqual(
+      notificationMessage(t, { type: 'mentioned', item: issue() }),
+      'Mentioned you: acme/web#5 Crash on start'
+    );
+    assert.strictEqual(
+      notificationMessage(t, { type: 'commented', item: pr() }),
+      'Review comments: acme/web#12 Add search'
+    );
   });
 });
 
@@ -190,14 +278,15 @@ suite('summarize', () => {
         reviewRequests: [pr(), pr({ url: 'b' })],
         createdPullRequests: [
           pr({ url: 'x', checkState: 'FAILURE' }),
-          pr({ url: 'y', reviewDecision: 'CHANGES_REQUESTED' }),
+          pr({ url: 'y', reviewState: 'changesRequested' }),
+          pr({ url: 'y2', reviewState: 'commented' }),
           pr({ url: 'z', mergeable: 'CONFLICTING' }),
-          pr({ url: 'ok', reviewDecision: 'APPROVED', checkState: 'SUCCESS' }),
+          pr({ url: 'ok', reviewState: 'approved', checkState: 'SUCCESS' }),
           pr({ url: 'draft', isDraft: true, checkState: 'FAILURE' }),
         ],
       })
     );
-    assert.deepStrictEqual(summary, { reviewRequests: 2, needsAttention: 3 });
+    assert.deepStrictEqual(summary, { reviewRequests: 2, needsAttention: 4 });
   });
 
   test('レビュー依頼の数は、表示しきれない分も含めた総数', () => {

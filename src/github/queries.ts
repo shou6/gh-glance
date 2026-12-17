@@ -12,13 +12,27 @@ interface CategoryDefinition {
   qualifier: string;
 }
 
-/** 5 つの一覧。レビュー依頼は自分の対応を待っているので先頭に置く */
+/**
+ * 8 つの一覧。レビュー依頼は自分の対応を待っているので先頭に置く。
+ * 自分の PR は自分をアサインすることが多いので、アサインとメンションの一覧からは自分で作ったものを除く
+ */
 export const CATEGORIES: readonly CategoryDefinition[] = [
   { id: 'reviewRequests', qualifier: 'is:pr is:open review-requested:@me' },
   { id: 'createdPullRequests', qualifier: 'is:pr is:open author:@me' },
-  { id: 'assignedPullRequests', qualifier: 'is:pr is:open assignee:@me' },
+  { id: 'assignedPullRequests', qualifier: 'is:pr is:open assignee:@me -author:@me' },
+  {
+    id: 'reviewedPullRequests',
+    // もう一度レビューを頼まれたものはレビュー依頼に出る
+    qualifier: 'is:pr is:open reviewed-by:@me -author:@me -review-requested:@me',
+  },
+  {
+    id: 'mentionedPullRequests',
+    // レビューを頼まれた PR はレビュー依頼に出る
+    qualifier: 'is:pr is:open mentions:@me -author:@me -assignee:@me -review-requested:@me',
+  },
   { id: 'createdIssues', qualifier: 'is:issue is:open author:@me' },
-  { id: 'assignedIssues', qualifier: 'is:issue is:open assignee:@me' },
+  { id: 'assignedIssues', qualifier: 'is:issue is:open assignee:@me -author:@me' },
+  { id: 'mentionedIssues', qualifier: 'is:issue is:open mentions:@me -author:@me -assignee:@me' },
 ];
 
 /** アーカイブ済みを除き、更新の新しい順にした検索語 */
@@ -44,6 +58,14 @@ const ITEM_FIELDS = `
     labels(first: 10) { nodes { name } }
     comments { totalCount }
     commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
+    reviewRequests(first: 10) { nodes { requestedReviewer {
+      __typename
+      ... on User { login }
+      ... on Bot { login }
+      ... on Team { slug organization { login } }
+    } } }
+    latestOpinionatedReviews(first: 10) { nodes { state author { login } } }
+    latestReviews(first: 10) { nodes { state author { login } } }
   }`;
 
 function buildQuery(count: number): string {
@@ -58,7 +80,7 @@ function buildQuery(count: number): string {
   return `query(${params}, $first: Int!) {\n${searches}\n}`;
 }
 
-/** 5 つの一覧を 1 回の GraphQL で取る問い合わせ。c0〜c4 が CATEGORIES の順に対応する */
+/** 一覧をまとめて 1 回の GraphQL で取る問い合わせ。c0, c1, ... が CATEGORIES の順に対応する */
 export function buildDashboardRequest(options: DashboardOptions): GraphQLRequest {
   const variables: Record<string, string | number> = { first: options.maxItems };
   CATEGORIES.forEach((category, i) => {

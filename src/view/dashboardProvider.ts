@@ -1,14 +1,18 @@
 import * as vscode from 'vscode';
 import { GhError } from '../github/ghClient';
-import type { CategoryResult, WorkItem } from '../github/model';
+import type { CategoryId, CategoryResult, WorkItem } from '../github/model';
 import {
+  ReviewGroupId,
   ViewKind,
   categoriesForView,
   categoryDescription,
+  categoryExpanded,
   categoryLabel,
   itemDescription,
   itemIcon,
   itemTooltip,
+  reviewGroupLabel,
+  reviewGroups,
 } from './presentation';
 
 /** ホスト 1 つ分の取得の状態 */
@@ -23,7 +27,9 @@ export interface HostState {
 export type DashboardNode =
   | { kind: 'host'; state: HostState }
   | { kind: 'category'; host: string; category: CategoryResult }
-  | { kind: 'item'; host: string; categoryId: string; item: WorkItem }
+  /** 自分の PR を、レビューの進み具合で分けた小分類 */
+  | { kind: 'group'; host: string; id: ReviewGroupId; items: WorkItem[] }
+  | { kind: 'item'; host: string; categoryId: CategoryId; item: WorkItem }
   | {
       kind: 'message';
       id: string;
@@ -64,10 +70,24 @@ export class DashboardProvider implements vscode.TreeDataProvider<DashboardNode>
       case 'host':
         return this.hostChildren(node.state);
       case 'category':
+        if (node.category.id === 'createdPullRequests') {
+          return reviewGroups(node.category.items).map((group): DashboardNode => ({
+            kind: 'group',
+            host: node.host,
+            ...group,
+          }));
+        }
         return node.category.items.map((item) => ({
           kind: 'item',
           host: node.host,
           categoryId: node.category.id,
+          item,
+        }));
+      case 'group':
+        return node.items.map((item) => ({
+          kind: 'item',
+          host: node.host,
+          categoryId: 'createdPullRequests',
           item,
         }));
       default:
@@ -91,18 +111,27 @@ export class DashboardProvider implements vscode.TreeDataProvider<DashboardNode>
         const hasItems = node.category.items.length > 0;
         const treeItem = new vscode.TreeItem(
           categoryLabel(vscode.l10n.t, node.category.id),
-          hasItems ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.None
+          !hasItems
+            ? vscode.TreeItemCollapsibleState.None
+            : categoryExpanded(node.category.id)
+              ? vscode.TreeItemCollapsibleState.Expanded
+              : vscode.TreeItemCollapsibleState.Collapsed
         );
         treeItem.id = node.host + '/' + node.category.id;
         treeItem.description = categoryDescription(node.category);
-        treeItem.iconPath = new vscode.ThemeIcon(
-          node.category.id === 'reviewRequests'
-            ? 'eye'
-            : node.category.id.endsWith('Issues')
-              ? 'issues'
-              : 'git-pull-request'
-        );
+        treeItem.iconPath = new vscode.ThemeIcon(categoryIcon(node.category.id));
         treeItem.contextValue = 'category';
+        return treeItem;
+      }
+      case 'group': {
+        const treeItem = new vscode.TreeItem(
+          reviewGroupLabel(vscode.l10n.t, node.id),
+          vscode.TreeItemCollapsibleState.Expanded
+        );
+        treeItem.id = node.host + '/createdPullRequests/' + node.id;
+        treeItem.description = String(node.items.length);
+        treeItem.iconPath = new vscode.ThemeIcon(GROUP_ICONS[node.id]);
+        treeItem.contextValue = 'group';
         return treeItem;
       }
       case 'item': {
@@ -111,6 +140,7 @@ export class DashboardProvider implements vscode.TreeDataProvider<DashboardNode>
         treeItem.id = node.host + '/' + node.categoryId + '/' + item.url;
         treeItem.description = itemDescription(vscode.l10n.t, item, now, {
           hideRepository: this.hideRepository,
+          showPendingReviewers: node.categoryId === 'createdPullRequests',
         });
         treeItem.tooltip = new vscode.MarkdownString(itemTooltip(vscode.l10n.t, item, now));
         const icon = itemIcon(item);
@@ -170,6 +200,30 @@ export class DashboardProvider implements vscode.TreeDataProvider<DashboardNode>
       }))
     );
     return nodes;
+  }
+}
+
+const GROUP_ICONS: Record<ReviewGroupId, string> = {
+  needsAction: 'request-changes',
+  waiting: 'clock',
+  approved: 'check',
+  noReviewer: 'person',
+};
+
+function categoryIcon(id: CategoryId): string {
+  switch (id) {
+    case 'reviewRequests':
+      return 'eye';
+    case 'reviewedPullRequests':
+      return 'check-all';
+    case 'mentionedPullRequests':
+    case 'mentionedIssues':
+      return 'mention';
+    case 'createdIssues':
+    case 'assignedIssues':
+      return 'issues';
+    default:
+      return 'git-pull-request';
   }
 }
 

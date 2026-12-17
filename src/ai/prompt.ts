@@ -2,7 +2,7 @@ import type { ItemContext, ReviewComment, ReviewSummary } from '../github/itemCo
 import type { CategoryId, WorkItem } from '../github/model';
 import type { Translate } from '../view/presentation';
 
-/** AI に頼むこと。Issue は修正、PR は更新、レビュー依頼の PR はレビュー */
+/** AI に頼むこと。Issue は修正、PR は更新、レビュー依頼の PR とレビューした PR はレビュー */
 export type PromptRole = 'fix' | 'update' | 'review';
 
 export interface PromptInput {
@@ -24,7 +24,9 @@ export function promptRole(categoryId: CategoryId | undefined, item: WorkItem): 
   if (item.kind === 'issue') {
     return 'fix';
   }
-  return categoryId === 'reviewRequests' ? 'review' : 'update';
+  return categoryId === 'reviewRequests' || categoryId === 'reviewedPullRequests'
+    ? 'review'
+    : 'update';
 }
 
 function truncate(text: string, max: number): string {

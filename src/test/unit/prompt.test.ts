@@ -26,6 +26,10 @@ suite('promptRole', () => {
     assert.strictEqual(promptRole('assignedIssues', issue()), 'fix');
   });
 
+  test('レビューした PR は、もう一度見るのでレビューとして頼む', () => {
+    assert.strictEqual(promptRole('reviewedPullRequests', pr()), 'review');
+  });
+
   test('一覧が分からない時は、PR は更新、Issue は修正', () => {
     assert.strictEqual(promptRole(undefined, pr()), 'update');
     assert.strictEqual(promptRole(undefined, issue()), 'fix');
