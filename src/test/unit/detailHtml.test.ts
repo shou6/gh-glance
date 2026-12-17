@@ -1,5 +1,6 @@
 import * as assert from 'assert';
 import type { ItemDetail } from '../../github/itemDetail';
+import { parseUnifiedDiff } from '../../github/prDiff';
 import { PanelActions, renderDetailHtml, renderMessageHtml } from '../../view/detailHtml';
 
 function t(message: string, ...args: (string | number)[]): string {
@@ -338,5 +339,156 @@ suite('renderMessageHtml', () => {
     const html = renderMessageHtml('Error', '<b>boom</b>', context);
     assert.ok(html.includes('&lt;b&gt;boom&lt;/b&gt;'));
     assert.match(html, /default-src 'none'/);
+  });
+});
+
+const DIFF = parseUnifiedDiff(
+  [
+    'diff --git a/src/todo.js b/src/todo.js',
+    '--- a/src/todo.js',
+    '+++ b/src/todo.js',
+    '@@ -10,3 +10,3 @@',
+    ' const a = 1;',
+    '-return <b>title</b>;',
+    '+return title.trim();',
+    ' }',
+    'diff --git a/logo.png b/logo.png',
+    'Binary files a/logo.png and b/logo.png differ',
+  ].join('\n')
+);
+const PENDING = {
+  id: 7,
+  path: 'src/todo.js',
+  side: 'RIGHT' as const,
+  line: 11,
+  body: '<i>why</i>?',
+};
+
+suite('renderDetailHtml の変更されたファイル', () => {
+  test('PR は「やり取り」と「変更されたファイル」のタブを出し、Issue は出さない', () => {
+    const html = renderDetailHtml(t, detail(), NONE, context, { files: DIFF, pending: [] });
+    assert.match(html, /data-tab="conversation"/);
+    assert.match(
+      html,
+      /data-tab="files"[^>]*>[^<]*Files Changed[^<]*<span class="count">2<\/span>/
+    );
+    const issueHtml = renderDetailHtml(
+      t,
+      detail({ kind: 'issue', url: 'https://github.com/acme/web/issues/5' }),
+      NONE,
+      context
+    );
+    assert.ok(!issueHtml.includes('data-tab='));
+  });
+
+  test('差分をファイルごとに、行番号と追加・削除の色付きで出し、本文はエスケープする', () => {
+    const html = renderDetailHtml(t, detail(), NONE, context, { files: DIFF, pending: [] });
+    assert.ok(html.includes('src/todo.js'));
+    assert.match(
+      html,
+      /<tr class="line del">[\s\S]*?>11<[\s\S]*?return &lt;b&gt;title&lt;\/b&gt;;/
+    );
+    assert.match(html, /<tr class="line add">[\s\S]*?>11<[\s\S]*?return title\.trim\(\);/);
+    assert.ok(!html.includes('<b>title</b>'));
+    assert.ok(html.includes('Binary file not shown'));
+  });
+
+  test('レビューの設定がオンで開いた PR の時だけ、行にコメントのボタンを付ける', () => {
+    const on = renderDetailHtml(t, detail(), ALL, context, { files: DIFF, pending: [] });
+    assert.match(on, /class="add-comment" data-file="0" data-side="LEFT" data-line="11"/);
+    assert.match(on, /class="add-comment" data-file="0" data-side="RIGHT" data-line="11"/);
+    assert.match(on, /class="add-comment" data-file="0" data-side="RIGHT" data-line="10"/);
+    const off = renderDetailHtml(t, detail(), NONE, context, { files: DIFF, pending: [] });
+    assert.ok(!off.includes('class="add-comment"'));
+    const merged = renderDetailHtml(t, detail({ state: 'MERGED' }), ALL, context, {
+      files: DIFF,
+      pending: [],
+    });
+    assert.ok(!merged.includes('class="add-comment"'));
+  });
+
+  test('保留中のコメントを対象の行の下に出し、消すボタンと件数、レビューを送る欄を付ける', () => {
+    const html = renderDetailHtml(t, detail(), ALL, context, { files: DIFF, pending: [PENDING] });
+    assert.match(
+      html,
+      /return title\.trim\(\);[\s\S]*?<tr class="pending-row">[\s\S]*?&lt;i&gt;why&lt;\/i&gt;\?[\s\S]*?data-action="removePending" data-pending="7"/
+    );
+    assert.ok(html.includes('1 pending comments'));
+    assert.match(html, /<textarea id="review-body"/);
+    for (const action of ['reviewComment', 'approve', 'requestChanges']) {
+      assert.match(html, new RegExp('data-action="' + action + '" data-input="review-body"'));
+    }
+  });
+
+  test('自分の PR は、レビューを送る欄にコメントだけを出す', () => {
+    const html = renderDetailHtml(t, detail({ viewerDidAuthor: true }), ALL, context, {
+      files: DIFF,
+      pending: [PENDING],
+    });
+    assert.match(html, /data-action="reviewComment" data-input="review-body"/);
+    assert.ok(!/data-action="approve" data-input/.test(html));
+  });
+
+  test('保留中のコメントがある時は、やり取りのレビューのボタンでも一緒に送ることを示す', () => {
+    const html = renderDetailHtml(t, detail(), ALL, context, { files: DIFF, pending: [PENDING] });
+    assert.ok(html.includes('1 pending comments will be sent with the review.'));
+    const none = renderDetailHtml(t, detail(), ALL, context, { files: DIFF, pending: [] });
+    assert.ok(!none.includes('will be sent with the review'));
+  });
+
+  test('差分を読み込み中、または読めなかった時はその旨を出す', () => {
+    const loading = renderDetailHtml(t, detail(), ALL, context, { pending: [] });
+    assert.ok(loading.includes('Loading changes...'));
+    const failed = renderDetailHtml(t, detail(), ALL, context, {
+      error: 'diff too large',
+      pending: [],
+    });
+    assert.ok(failed.includes('Could not load the changes: diff too large'));
+  });
+
+  test('行へのコメントを書く入力欄はスクリプトで開き、addPending で送る', () => {
+    const html = renderDetailHtml(t, detail(), ALL, context, { files: DIFF, pending: [] });
+    assert.match(html, /addPending/);
+    assert.match(html, /setState/);
+  });
+});
+
+suite('renderDetailHtml の行へのコメントの差分', () => {
+  const hunk = '@@ -1,6 +1,7 @@\n l1\n l2\n l3\n-old\n+new1\n+new2\n l4';
+
+  test('スレッドに、対象の行までの差分を最後の 4 行だけ出す', () => {
+    const html = renderDetailHtml(
+      t,
+      detail({ unresolvedThreads: [{ ...THREAD, diffHunk: hunk }] }),
+      NONE,
+      context
+    );
+    const block = /<table class="hunk">([\s\S]*?)<\/table>/.exec(html);
+    assert.ok(block);
+    assert.ok(!block[1].includes('l2'));
+    assert.match(block[1], /<tr class="line del">[\s\S]*old/);
+    assert.match(block[1], /<tr class="line add">[\s\S]*new2/);
+    assert.match(block[1], /l4/);
+    assert.ok(!block[1].includes('l3'));
+  });
+
+  test('レビューの行へのコメントにも差分を出す', () => {
+    const html = renderDetailHtml(
+      t,
+      detail({
+        reviews: [
+          {
+            author: 'erin',
+            state: 'COMMENTED',
+            createdAt: '2026-12-02T00:00:00Z',
+            bodyHtml: '',
+            comments: [{ path: 'src/c.ts', line: 3, bodyHtml: '<p>Nit</p>', diffHunk: hunk }],
+          },
+        ],
+      }),
+      NONE,
+      context
+    );
+    assert.match(html, /<table class="hunk">[\s\S]*new2/);
   });
 });

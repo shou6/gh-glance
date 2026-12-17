@@ -231,6 +231,68 @@ suite('parseItemDetail', () => {
     ]);
   });
 
+  test('PR の ID と、行へのコメントの対象の差分（diffHunk）を読む', () => {
+    const hunk = '@@ -1,2 +1,3 @@\n a\n+b';
+    const detail = parseItemDetail(
+      response({
+        ...issueNode,
+        __typename: 'PullRequest',
+        id: 'PR_kw1',
+        url: 'https://github.com/acme/web/pull/12',
+        reviews: {
+          nodes: [
+            {
+              author: { login: 'erin' },
+              state: 'COMMENTED',
+              createdAt: 'x',
+              bodyHTML: '',
+              comments: {
+                nodes: [{ path: 'a.ts', line: 2, bodyHTML: '<p>Nit</p>', diffHunk: hunk }],
+              },
+            },
+          ],
+        },
+        reviewThreads: {
+          nodes: [
+            {
+              id: 'PRRT_1',
+              isResolved: false,
+              isOutdated: false,
+              path: 'a.ts',
+              line: 2,
+              comments: {
+                nodes: [
+                  {
+                    author: { login: 'carol' },
+                    createdAt: 'x',
+                    bodyHTML: '<p>1</p>',
+                    diffHunk: hunk,
+                  },
+                  {
+                    author: { login: 'dave' },
+                    createdAt: 'y',
+                    bodyHTML: '<p>2</p>',
+                    diffHunk: hunk,
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      })
+    );
+    assert.strictEqual(detail.pullRequestId, 'PR_kw1');
+    assert.strictEqual(detail.reviews[0].comments[0].diffHunk, hunk);
+    assert.strictEqual(detail.unresolvedThreads[0].diffHunk, hunk);
+    assert.strictEqual(parseItemDetail(response(issueNode)).pullRequestId, undefined);
+  });
+
+  test('PR の ID と diffHunk を問い合わせる', () => {
+    const { query } = buildItemDetailRequest('https://github.com/acme/web/pull/12');
+    assert.match(query, /\.\.\. on PullRequest \{\s+id /);
+    assert.strictEqual(query.match(/diffHunk/g)?.length, 2);
+  });
+
   test('見つからない時は例外にする', () => {
     assert.throws(() => parseItemDetail(response(null)));
   });

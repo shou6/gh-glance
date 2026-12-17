@@ -6,6 +6,8 @@ import type {
   ItemDetail,
   ReviewLineComment,
 } from '../github/itemDetail';
+import type { PendingComment } from '../github/itemActions';
+import { DiffFile, DiffLine, commentTarget, parseDiffHunk } from '../github/prDiff';
 import { Translate, formatRelativeTime, reviewText } from './presentation';
 
 /** 詳細パネルで使える操作。設定で 1 つずつオンにする */
@@ -28,7 +30,25 @@ export interface HtmlContext {
   /** webview.cspSource */
   cspSource: string;
   now: Date;
+  /** 操作が終わった後の表示。入力欄に残しておいた書きかけを消す */
+  resetDrafts?: boolean;
 }
+
+/** PR の「変更されたファイル」のタブに出すもの */
+export interface ChangesView {
+  /** 読み込み中と、読めなかった時は undefined */
+  files?: DiffFile[];
+  /** 読めなかった理由 */
+  error?: string;
+  /** まだ送っていない、行へのコメント */
+  pending: PendingComment[];
+}
+
+/** これより長いファイルの差分は、閉じておく */
+const COLLAPSE_LINES = 400;
+
+/** スレッドとレビューのコメントに出す、対象の行までの差分の行数 */
+const HUNK_TAIL_LINES = 4;
 
 function escapeHtml(text: string): string {
   return text
@@ -114,6 +134,38 @@ details.resolved > .card { margin-top: 8px; opacity: 0.85; }
 .line-comment { border: 1px solid var(--vscode-panel-border); border-radius: 6px; overflow: hidden; }
 .line-comment .path { display: block; padding: 4px 10px; background: var(--vscode-editorWidget-background); border-bottom: 1px solid var(--vscode-panel-border); color: var(--vscode-textPreformat-foreground); overflow-wrap: anywhere; }
 .line-comment .body { padding: 0 10px; overflow-wrap: anywhere; }
+[hidden] { display: none !important; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--vscode-panel-border); }
+.tab { height: 32px; border-radius: 4px 4px 0 0; border-bottom: 2px solid transparent; color: var(--vscode-descriptionForeground); }
+.tab.active { color: var(--vscode-foreground); border-bottom-color: var(--vscode-focusBorder); font-weight: 600; }
+.tab-panel { display: flex; flex-direction: column; gap: 20px; }
+body.files-tab .rail { display: none; }
+details.file { border: 1px solid var(--vscode-panel-border); border-radius: 6px; overflow: hidden; }
+details.file + details.file { margin-top: 12px; }
+details.file > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 12px; background: var(--vscode-editorWidget-background); cursor: pointer; }
+details.file > summary .path { color: var(--vscode-textPreformat-foreground); overflow-wrap: anywhere; }
+details.file > .empty { margin: 8px 12px; }
+.stat-add { color: var(--vscode-charts-green); }
+.stat-del { color: var(--vscode-charts-red); }
+.diff-scroll { overflow-x: auto; }
+table.diff, table.hunk { width: 100%; border-collapse: collapse; font-family: var(--vscode-editor-font-family); font-size: var(--vscode-editor-font-size, 0.92em); }
+table.hunk { border-bottom: 1px solid var(--vscode-panel-border); }
+.diff td, .hunk td { padding: 0 8px; vertical-align: top; }
+.diff .num, .hunk .num { width: 1%; min-width: 3ch; text-align: right; color: var(--vscode-editorLineNumber-foreground); user-select: none; white-space: nowrap; }
+.diff .code, .hunk .code { position: relative; white-space: pre-wrap; overflow-wrap: anywhere; }
+.line.add { background: var(--vscode-diffEditor-insertedLineBackground, rgba(46, 160, 67, 0.15)); }
+.line.del { background: var(--vscode-diffEditor-removedLineBackground, rgba(248, 81, 73, 0.15)); }
+.hunk-header td { padding: 2px 8px; color: var(--vscode-descriptionForeground); background: var(--vscode-editorWidget-background); }
+.sign { display: inline-block; width: 1.5ch; color: var(--vscode-descriptionForeground); user-select: none; }
+button.add-comment { position: absolute; left: -22px; top: 0; width: 18px; height: 18px; padding: 0; border-radius: 4px; color: var(--vscode-button-foreground); background: var(--vscode-button-background); opacity: 0; }
+.line:hover button.add-comment, button.add-comment:focus { opacity: 1; }
+.diff .code:has(> button.add-comment) { padding-left: 26px; }
+.diff .code > button.add-comment { left: 4px; }
+.pending-row td, .comment-form-row td { padding: 8px 12px; font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); }
+.pending { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid var(--vscode-panel-border); border-radius: 6px; background: var(--vscode-editor-background); }
+.pending .text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.comment-form { display: flex; flex-direction: column; gap: 8px; }
+.review-form .count-note, .reply .note { color: var(--vscode-descriptionForeground); }
 .reply { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--vscode-panel-border); border-radius: 6px; }
 .reply label { font-weight: 600; }
 .reply .buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
@@ -154,15 +206,120 @@ button svg { width: 14px; height: 14px; }
 
 const SCRIPT = `
 const vscode = acquireVsCodeApi();
-const textarea = document.getElementById('body');
+// 表示を作り直しても、開いていたタブ、スクロールの位置、書きかけの文を戻す
+const state = vscode.getState() || {};
+state.scroll = state.scroll || {};
+state.drafts = document.body.dataset.resetDrafts === 'true' ? {} : state.drafts || {};
+const save = () => vscode.setState(state);
+const tabs = [...document.querySelectorAll('.tab[data-tab]')];
+function showTab(name) {
+  if (!tabs.some((tab) => tab.dataset.tab === name)) {
+    return;
+  }
+  for (const tab of tabs) {
+    tab.classList.toggle('active', tab.dataset.tab === name);
+    tab.setAttribute('aria-selected', String(tab.dataset.tab === name));
+  }
+  for (const panel of document.querySelectorAll('.tab-panel')) {
+    panel.hidden = panel.dataset.panel !== name;
+  }
+  document.body.classList.toggle('files-tab', name === 'files');
+  state.tab = name;
+  save();
+}
+for (const tab of tabs) {
+  tab.addEventListener('click', () => {
+    state.scroll[state.tab || 'conversation'] = window.scrollY;
+    showTab(tab.dataset.tab);
+    window.scrollTo(0, state.scroll[tab.dataset.tab] || 0);
+  });
+}
+if (tabs.length > 0) {
+  showTab(state.tab || 'conversation');
+}
+window.scrollTo(0, state.scroll[state.tab || 'conversation'] || 0);
+let scrollQueued = false;
+window.addEventListener('scroll', () => {
+  if (!scrollQueued) {
+    scrollQueued = true;
+    requestAnimationFrame(() => {
+      scrollQueued = false;
+      state.scroll[state.tab || 'conversation'] = window.scrollY;
+      save();
+    });
+  }
+});
+for (const input of document.querySelectorAll('textarea[id]')) {
+  if (state.drafts[input.id]) {
+    input.value = state.drafts[input.id];
+  }
+  input.addEventListener('input', () => {
+    state.drafts[input.id] = input.value;
+    save();
+  });
+}
+save();
 for (const button of document.querySelectorAll('button[data-action]')) {
   button.addEventListener('click', () => {
     const thread = button.dataset.thread;
     // スレッドのボタンは、そのスレッドの入力欄の文字を送る
     const input = thread
       ? [...document.querySelectorAll('textarea[data-thread-body]')].find((t) => t.dataset.threadBody === thread)
-      : textarea;
-    vscode.postMessage({ action: button.dataset.action, body: input ? input.value : '', thread });
+      : document.getElementById(button.dataset.input || 'body');
+    vscode.postMessage({
+      action: button.dataset.action,
+      body: input ? input.value : '',
+      thread,
+      pending: button.dataset.pending,
+    });
+  });
+}
+// 行のボタンで、その行の下にコメントの入力欄を開く
+const files = document.querySelector('[data-panel="files"]');
+for (const add of document.querySelectorAll('button.add-comment')) {
+  add.addEventListener('click', () => {
+    const row = add.closest('tr');
+    const next = row.nextElementSibling;
+    if (next && next.classList.contains('comment-form-row')) {
+      next.querySelector('textarea').focus();
+      return;
+    }
+    const form = document.createElement('tr');
+    form.className = 'comment-form-row';
+    const cell = document.createElement('td');
+    cell.colSpan = 3;
+    const box = document.createElement('div');
+    box.className = 'comment-form';
+    const text = document.createElement('textarea');
+    text.placeholder = files.dataset.placeholder;
+    text.setAttribute('aria-label', files.dataset.placeholder);
+    const buttons = document.createElement('div');
+    buttons.className = 'buttons';
+    const cancel = document.createElement('button');
+    cancel.textContent = files.dataset.cancel;
+    cancel.addEventListener('click', () => form.remove());
+    const submit = document.createElement('button');
+    submit.className = 'primary';
+    submit.textContent = files.dataset.add;
+    submit.addEventListener('click', () => {
+      if (text.value.trim() === '') {
+        text.focus();
+        return;
+      }
+      vscode.postMessage({
+        action: 'addPending',
+        file: add.dataset.file,
+        side: add.dataset.side,
+        line: add.dataset.line,
+        body: text.value,
+      });
+    });
+    buttons.append(cancel, submit);
+    box.append(text, buttons);
+    cell.append(box);
+    form.append(cell);
+    row.after(form);
+    text.focus();
   });
 }
 window.addEventListener('message', (event) => {
@@ -191,7 +348,7 @@ function page(title: string, content: string, context: HtmlContext): string {
 <title>${escapeHtml(title)}</title>
 <style nonce="${context.nonce}">${STYLE}</style>
 </head>
-<body>
+<body${context.resetDrafts ? ' data-reset-drafts="true"' : ''}>
 ${content}
 <script nonce="${context.nonce}">${SCRIPT}</script>
 </body>
@@ -233,6 +390,8 @@ function button(
     icon?: keyof typeof ICONS;
     thread?: string;
     iconOnly?: boolean;
+    /** 送る文を読む入力欄の id。既定は body */
+    input?: string;
   } = {}
 ): string {
   if (options.iconOnly && options.icon) {
@@ -242,8 +401,9 @@ function button(
   }
   const className = options.className ? ` class="${options.className}"` : '';
   const thread = options.thread ? ` data-thread="${escapeHtml(options.thread)}"` : '';
+  const input = options.input ? ` data-input="${escapeHtml(options.input)}"` : '';
   const prefix = options.icon ? icon(options.icon) : '';
-  return `<button data-action="${action}"${className}${thread}>${prefix}${escapeHtml(label)}</button>`;
+  return `<button data-action="${action}"${input}${className}${thread}>${prefix}${escapeHtml(label)}</button>`;
 }
 
 /** 頭文字の丸の色の数。CSP でインラインの style を止めているので、色はクラスで付ける */
@@ -349,7 +509,7 @@ function threadsSection(
                 button('replyThread', t('Reply'), { className: 'primary', thread: thread.id }),
               ].join('')}</div></div>`
             : '';
-        return `<div class="card"><div class="card-header">${icon('file', 13)}<code class="path">${location}</code>${outdated}</div>${comments}${reply}</div>`;
+        return `<div class="card"><div class="card-header">${icon('file', 13)}<code class="path">${location}</code>${outdated}</div>${hunkTable(thread.diffHunk)}${comments}${reply}</div>`;
       })
       .join('');
   const open = unresolved.length
@@ -368,6 +528,28 @@ function threadsSection(
 type TimelineEntry =
   { kind: 'comment'; entry: DetailComment } | { kind: 'review'; entry: DetailReview };
 
+/** 差分の 1 行。行にコメントできる時は、コメントのボタンを付ける */
+function diffRow(line: DiffLine, comment?: { label: string; file: number }): string {
+  const sign = line.kind === 'add' ? '+' : line.kind === 'del' ? '-' : ' ';
+  let button = '';
+  if (comment) {
+    const target = commentTarget(line);
+    const label = escapeHtml(comment.label);
+    button = `<button class="add-comment" data-file="${comment.file}" data-side="${target.side}" data-line="${target.line}" aria-label="${label}" title="${label}">+</button>`;
+  }
+  return `<tr class="line ${line.kind}"><td class="num">${line.oldLine ?? ''}</td><td class="num">${
+    line.newLine ?? ''
+  }</td><td class="code">${button}<span class="sign">${sign}</span>${escapeHtml(line.text)}</td></tr>`;
+}
+
+/** 行へのコメントの対象の行までの差分。最後の数行だけを出す */
+function hunkTable(diffHunk: string | undefined): string {
+  const lines = parseDiffHunk(diffHunk ?? '').slice(-HUNK_TAIL_LINES);
+  return lines.length
+    ? `<div class="diff-scroll"><table class="hunk"><tbody>${lines.map((line) => diffRow(line)).join('')}</tbody></table></div>`
+    : '';
+}
+
 function lineCommentsHtml(comments: ReviewLineComment[]): string {
   if (comments.length === 0) {
     return '';
@@ -377,7 +559,7 @@ function lineCommentsHtml(comments: ReviewLineComment[]): string {
       (c) =>
         `<div class="line-comment"><code class="path">${escapeHtml(
           c.path + (c.line === undefined ? '' : ':' + c.line)
-        )}</code><div class="body">${c.bodyHtml}</div></div>`
+        )}</code>${hunkTable(c.diffHunk)}<div class="body">${c.bodyHtml}</div></div>`
     )
     .join('')}</div>`;
 }
@@ -549,7 +731,125 @@ function railSection(t: Translate, detail: ItemDetail, actions: PanelActions): s
   return `<aside class="rail">${status}${facts}</aside>`;
 }
 
-function replySection(t: Translate, detail: ItemDetail, actions: PanelActions): string {
+/** 保留中のコメント 1 つ。本文は書いたままの文字として出す */
+function pendingRow(t: Translate, comment: PendingComment): string {
+  return `<tr class="pending-row"><td colspan="3"><div class="pending"><div class="who"><span class="tag">${escapeHtml(
+    t('Pending')
+  )}</span></div><div class="text">${escapeHtml(comment.body)}</div><div class="buttons"><button data-action="removePending" data-pending="${
+    comment.id
+  }">${escapeHtml(t('Delete'))}</button></div></div></td></tr>`;
+}
+
+function fileStatus(t: Translate, file: DiffFile): string {
+  switch (file.status) {
+    case 'added':
+      return t('Added');
+    case 'deleted':
+      return t('Deleted');
+    case 'renamed':
+      return t('Renamed from {0}', file.oldPath ?? '');
+    default:
+      return '';
+  }
+}
+
+/** ファイル 1 つ分の差分。行にコメントできる時はボタンを付け、保留中のコメントを行の下に出す */
+function fileDiff(
+  t: Translate,
+  file: DiffFile,
+  index: number,
+  canComment: boolean,
+  pending: PendingComment[]
+): string {
+  const status = fileStatus(t, file);
+  const lineCount = file.hunks.reduce((sum, hunk) => sum + hunk.lines.length, 0);
+  const summary = `<summary><code class="path">${escapeHtml(file.path)}</code>${
+    status === '' ? '' : `<span class="tag">${escapeHtml(status)}</span>`
+  }<span class="stat-add">+${file.additions}</span><span class="stat-del">-${file.deletions}</span></summary>`;
+  let body: string;
+  if (file.binary) {
+    body = `<p class="empty">${escapeHtml(t('Binary file not shown'))}</p>`;
+  } else if (file.hunks.length === 0) {
+    body = `<p class="empty">${escapeHtml(t('No changes to show'))}</p>`;
+  } else {
+    const rows = file.hunks
+      .map(
+        (hunk) =>
+          `<tr class="hunk-header"><td colspan="3">${escapeHtml(hunk.header)}</td></tr>` +
+          hunk.lines
+            .map((line) => {
+              const target = commentTarget(line);
+              const notes = pending
+                .filter(
+                  (c) => c.path === file.path && c.side === target.side && c.line === target.line
+                )
+                .map((c) => pendingRow(t, c))
+                .join('');
+              return (
+                diffRow(
+                  line,
+                  canComment ? { label: t('Comment on this line'), file: index } : undefined
+                ) + notes
+              );
+            })
+            .join('')
+      )
+      .join('');
+    body = `<div class="diff-scroll"><table class="diff"><tbody>${rows}</tbody></table></div>`;
+  }
+  return `<details class="file"${lineCount > COLLAPSE_LINES ? '' : ' open'}>${summary}${body}</details>`;
+}
+
+/** 行へのコメントとまとめてレビューを送る欄 */
+function reviewForm(t: Translate, detail: ItemDetail, pending: PendingComment[]): string {
+  const buttons = [
+    ...(detail.viewerDidAuthor
+      ? []
+      : [
+          button('requestChanges', t('Request Changes'), { input: 'review-body' }),
+          button('approve', t('Approve'), { input: 'review-body' }),
+        ]),
+    button('reviewComment', t('Comment as Review'), { className: 'primary', input: 'review-body' }),
+  ];
+  return `<div class="reply review-form"><label for="review-body">${escapeHtml(
+    t('Finish Your Review')
+  )}</label><span class="count-note">${escapeHtml(
+    t('{0} pending comments', pending.length)
+  )}</span><textarea id="review-body" placeholder="${escapeHtml(
+    t('Leave a comment')
+  )}"></textarea><div class="buttons">${buttons.join('')}</div></div>`;
+}
+
+/** 「変更されたファイル」のタブの中身 */
+function filesSection(
+  t: Translate,
+  detail: ItemDetail,
+  actions: PanelActions,
+  changes: ChangesView
+): string {
+  if (changes.error !== undefined) {
+    return `<p class="empty">${escapeHtml(t('Could not load the changes: {0}', changes.error))}</p>`;
+  }
+  if (!changes.files) {
+    return `<p class="empty">${escapeHtml(t('Loading changes...'))}</p>`;
+  }
+  if (changes.files.length === 0) {
+    return `<p class="empty">${escapeHtml(t('No changes to show'))}</p>`;
+  }
+  const canComment = actions.review && detail.state === 'OPEN';
+  const form = canComment ? reviewForm(t, detail, changes.pending) : '';
+  const files = changes.files
+    .map((file, index) => fileDiff(t, file, index, canComment, changes.pending))
+    .join('');
+  return `${form}<div class="files">${files}</div>`;
+}
+
+function replySection(
+  t: Translate,
+  detail: ItemDetail,
+  actions: PanelActions,
+  pending: PendingComment[]
+): string {
   const isPr = detail.kind === 'pullRequest';
   const canReview = actions.review && isPr && detail.state === 'OPEN' && !detail.viewerDidAuthor;
   const buttons = [
@@ -564,11 +864,27 @@ function replySection(t: Translate, detail: ItemDetail, actions: PanelActions): 
   if (buttons.length === 0) {
     return '';
   }
+  const note =
+    actions.review && isPr && detail.state === 'OPEN' && pending.length > 0
+      ? `<span class="note">${escapeHtml(
+          t('{0} pending comments will be sent with the review.', pending.length)
+        )}</span>`
+      : '';
   return `<div class="reply"><label for="body">${escapeHtml(
     actions.comment ? t('Add a Comment') : t('Review')
-  )}</label><textarea id="body" placeholder="${escapeHtml(
+  )}</label>${note}<textarea id="body" placeholder="${escapeHtml(
     t('Leave a comment')
   )}"></textarea><div class="buttons">${buttons.join('')}</div></div>`;
+}
+
+/** PR の「やり取り」と「変更されたファイル」のタブ */
+function tabsHtml(t: Translate, changes: ChangesView): string {
+  const count = changes.files ? ` <span class="count">${changes.files.length}</span>` : '';
+  return `<nav class="tabs" role="tablist"><button class="tab active" role="tab" data-tab="conversation">${escapeHtml(
+    t('Conversation')
+  )}</button><button class="tab" role="tab" data-tab="files">${escapeHtml(
+    t('Files Changed')
+  )}${count}</button></nav>`;
 }
 
 /** 詳細パネルの HTML。GitHub の本文は GitHub が整えた HTML をそのまま入れる */
@@ -576,7 +892,8 @@ export function renderDetailHtml(
   t: Translate,
   detail: ItemDetail,
   actions: PanelActions,
-  context: HtmlContext
+  context: HtmlContext,
+  changes: ChangesView = { pending: [] }
 ): string {
   const isPr = detail.kind === 'pullRequest';
   const isOpen = detail.state === 'OPEN';
@@ -621,10 +938,22 @@ export function renderDetailHtml(
 </header>
 <div class="layout">
 <main class="main">
+${isPr ? tabsHtml(t, changes) : ''}
+<div class="tab-panel" data-panel="conversation">
 ${bodyCard(t, detail, context.now)}
 ${isPr ? threadsSection(t, detail.unresolvedThreads, detail.resolvedThreads, actions, context.now) : ''}
 ${timelineSection(t, detail, context.now)}
-${replySection(t, detail, actions)}
+${replySection(t, detail, actions, changes.pending)}
+</div>
+${
+  isPr
+    ? `<div class="tab-panel" data-panel="files" hidden data-placeholder="${escapeHtml(
+        t('Write a comment on this line')
+      )}" data-cancel="${escapeHtml(t('Cancel'))}" data-add="${escapeHtml(
+        t('Add Review Comment')
+      )}">${filesSection(t, detail, actions, changes)}</div>`
+    : ''
+}
 </main>
 ${railSection(t, detail, actions)}
 </div>`;

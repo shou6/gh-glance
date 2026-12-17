@@ -1,3 +1,11 @@
+import {
+  PendingComment,
+  ReviewEvent,
+  buildDeleteReviewRequest,
+  buildReviewThreadRequest,
+  buildStartReviewRequest,
+  buildSubmitReviewRequest,
+} from './itemActions';
 import { ItemContext, buildItemContextRequest, parseItemContext } from './itemContext';
 import {
   ItemDetail,
@@ -8,7 +16,13 @@ import {
   parseRepoOptions,
 } from './itemDetail';
 import type { CategoryResult, DashboardOptions, SearchResult } from './model';
-import { parseDashboardResponse, parseGraphQLBody, parseSearchResults } from './parse';
+import {
+  isObject,
+  parseDashboardResponse,
+  parseGraphQLBody,
+  parseSearchResults,
+  str,
+} from './parse';
 import { GraphQLRequest, buildDashboardRequest, buildSearchRequest } from './queries';
 
 /** 外部コマンドを動かす関数。本番は child_process、テストはフェイクを渡す */
@@ -48,7 +62,7 @@ export class GhClient {
     private readonly ghPath: string = 'gh'
   ) {}
 
-  /** 5 つの一覧を取る */
+  /** 一覧をまとめて取る */
   async fetchDashboard(
     host: string,
     options: DashboardOptions
@@ -84,10 +98,65 @@ export class GhClient {
 
   /** GraphQL の変更（mutation）を送る。エラーがあれば GhError にする */
   async mutate(host: string, request: GraphQLRequest): Promise<void> {
+    await this.mutateData(host, request);
+  }
+
+  /** PR の差分（unified diff）。大きすぎる差分は GitHub が返さず、エラーになる */
+  async fetchPullRequestDiff(url: string): Promise<string> {
+    const result = await this.exec(['pr', 'diff', url, '--color=never']);
+    if (result.code !== 0) {
+      const message =
+        result.stderr.trim() || result.stdout.trim() || 'gh exited with code ' + result.code;
+      throw new GhError(classifyGhFailure(message), message);
+    }
+    return result.stdout;
+  }
+
+  /**
+   * 行へのコメント付きのレビューを送る。
+   * 保留中のレビューを作り、コメントを 1 つずつ足してから送る。途中で失敗したら保留中のレビューを消す
+   */
+  async submitReview(
+    host: string,
+    pullRequestId: string,
+    event: ReviewEvent,
+    body: string,
+    comments: PendingComment[]
+  ): Promise<void> {
+    const data = await this.mutateData(host, buildStartReviewRequest(pullRequestId));
+    const added = data.addPullRequestReview;
+    const review = isObject(added) ? added.pullRequestReview : undefined;
+    const reviewId = isObject(review) ? str(review.id) : '';
+    if (reviewId === '') {
+      throw new GhError('other', 'GitHub did not create the review.');
+    }
+    try {
+      for (const comment of comments) {
+        await this.mutateData(host, buildReviewThreadRequest(reviewId, comment));
+      }
+      await this.mutateData(host, buildSubmitReviewRequest(reviewId, event, body));
+    } catch (err) {
+      // 書きかけのレビューが GitHub に残ると、次のレビューを作れなくなる
+      await this.mutateData(host, buildDeleteReviewRequest(reviewId)).catch(() => undefined);
+      throw err;
+    }
+  }
+
+  /** mutation を送り、応答の data を返す。エラーがあれば GhError にする */
+  private async mutateData(
+    host: string,
+    request: GraphQLRequest
+  ): Promise<Record<string, unknown>> {
     const stdout = await this.graphql(host, request);
     const errors = graphQLErrors(stdout);
     if (errors.length > 0) {
       throw new GhError(classifyGhFailure(errors.join('\n')), errors.join('\n'));
+    }
+    try {
+      const json: unknown = JSON.parse(stdout);
+      return isObject(json) && isObject(json.data) ? json.data : {};
+    } catch {
+      return {};
     }
   }
 

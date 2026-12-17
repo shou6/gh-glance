@@ -36,39 +36,39 @@
 
 1. [GitHub CLI](https://cli.github.com/) を入れ、`gh auth login` でサインインする
 2. アクティビティバーの **GH Glance** を開く
-3. 行をクリックすると、エディターのタブに詳細（本文、CI のチェック、未解決のレビューコメント、レビュー、コメント）を表示する。矢印のアイコンでブラウザーで開き、右クリックでほかの操作を選べる
+3. 行をクリックすると、エディターのタブに詳細（本文、CI のチェック、未解決のレビューコメント、レビュー、コメント）を表示する。レビューの行へのコメントには、対象の行の差分を付ける。PR は「変更されたファイル」のタブで差分を見られる。矢印のアイコンでブラウザーで開き、右クリックでほかの操作を選べる
 4. ビューの上部の検索アイコンで、Issue と PR をまたいで検索する
 5. 行のきらめきアイコンで、その Issue や PR を AI に頼む
 
 ## 設定
 
-| 設定                                 | 既定値           | 説明                                                                                           |
-| ------------------------------------ | ---------------- | ---------------------------------------------------------------------------------------------- |
-| `ghGlance.hosts`                     | `["github.com"]` | 表示するホスト。`gh auth login` でサインインしたもの                                           |
-| `ghGlance.extraQualifiers`           | `""`             | すべての一覧に足す検索条件。例：`org:my-company`                                               |
-| `ghGlance.includeTeamReviewRequests` | `true`           | チームへのレビュー依頼も含める                                                                 |
-| `ghGlance.refreshInterval`           | `5`              | 自動で更新する間隔（分）。`0` で自動更新しない                                                 |
-| `ghGlance.maxItems`                  | `30`             | 一覧ごとの最大件数（1〜100）                                                                   |
-| `ghGlance.notifications.enabled`     | `true`           | 変化を通知する                                                                                 |
-| `ghGlance.statusBar.enabled`         | `true`           | ステータスバーに件数を表示する                                                                 |
-| `ghGlance.ghPath`                    | `gh`             | VS Code から見える PATH に `gh` が無い時の、`gh` のパス                                        |
-| `ghGlance.detailPanel.comment`       | `false`          | 詳細パネルからコメントできるようにする                                                         |
-| `ghGlance.detailPanel.review`        | `false`          | 詳細パネルからレビュー（レビューとしてのコメント・承認・変更の要求）をできるようにする         |
-| `ghGlance.detailPanel.merge`         | `false`          | 詳細パネルからマージできるようにする                                                           |
-| `ghGlance.detailPanel.closeReopen`   | `false`          | 詳細パネルから閉じる・開き直すをできるようにする                                               |
-| `ghGlance.detailPanel.reviewThreads` | `false`          | 詳細パネルからレビューコメントに返信・解決できるようにする                                     |
-| `ghGlance.detailPanel.labels`        | `false`          | 詳細パネルからラベルを変えられるようにする                                                     |
-| `ghGlance.detailPanel.assignees`     | `false`          | 詳細パネルから担当者を変えられるようにする                                                     |
-| `ghGlance.detailPanel.reviewers`     | `false`          | 詳細パネルからレビュアーを変えられるようにする                                                 |
-| `ghGlance.detailPanel.titleAndDraft` | `false`          | 詳細パネルからタイトルとドラフトを変えられるようにする                                         |
-| `ghGlance.ai.agents`                 | すべて           | **AI に頼む** で選べる AI ツールと順番：`claudeCode`、`copilotChat`、`claudeChat`、`clipboard` |
-| `ghGlance.ai.defaultAgent`           | `ask`            | **AI に頼む** でいつも使う AI ツール。`ask` の時は毎回選ぶ                                     |
-| `ghGlance.ai.includeDetails`         | `true`           | 本文、レビューコメント、レビュー、失敗している CI をプロンプトに入れる                         |
-| `ghGlance.ai.instructions`           | `""`             | すべてのプロンプトに足す指示                                                                   |
-| `ghGlance.ai.claudeCode.launch`      | `extension`      | Claude Code を拡張機能（`extension`）と端末（`terminal`）のどちらで開くか                      |
-| `ghGlance.ai.claudeCode.command`     | `claude`         | 端末で使う Claude Code の CLI のパス                                                           |
-| `ghGlance.ai.copilotChat.mode`       | `agent`          | 開く Copilot Chat のモード                                                                     |
-| `ghGlance.ai.claudeChat.target`      | `web`            | Claude を Web（`web`）とデスクトップアプリ（`desktop`）のどちらで開くか                        |
+| 設定                                 | 既定値           | 説明                                                                                                   |
+| ------------------------------------ | ---------------- | ------------------------------------------------------------------------------------------------------ |
+| `ghGlance.hosts`                     | `["github.com"]` | 表示するホスト。`gh auth login` でサインインしたもの                                                   |
+| `ghGlance.extraQualifiers`           | `""`             | すべての一覧に足す検索条件。例：`org:my-company`                                                       |
+| `ghGlance.includeTeamReviewRequests` | `true`           | チームへのレビュー依頼も含める                                                                         |
+| `ghGlance.refreshInterval`           | `5`              | 自動で更新する間隔（分）。`0` で自動更新しない                                                         |
+| `ghGlance.maxItems`                  | `30`             | 一覧ごとの最大件数（1〜100）                                                                           |
+| `ghGlance.notifications.enabled`     | `true`           | 変化を通知する                                                                                         |
+| `ghGlance.statusBar.enabled`         | `true`           | ステータスバーに件数を表示する                                                                         |
+| `ghGlance.ghPath`                    | `gh`             | VS Code から見える PATH に `gh` が無い時の、`gh` のパス                                                |
+| `ghGlance.detailPanel.comment`       | `false`          | 詳細パネルからコメントできるようにする                                                                 |
+| `ghGlance.detailPanel.review`        | `false`          | 詳細パネルからレビュー（レビューとしてのコメント・承認・変更の要求、行へのコメント）をできるようにする |
+| `ghGlance.detailPanel.merge`         | `false`          | 詳細パネルからマージできるようにする                                                                   |
+| `ghGlance.detailPanel.closeReopen`   | `false`          | 詳細パネルから閉じる・開き直すをできるようにする                                                       |
+| `ghGlance.detailPanel.reviewThreads` | `false`          | 詳細パネルからレビューコメントに返信・解決できるようにする                                             |
+| `ghGlance.detailPanel.labels`        | `false`          | 詳細パネルからラベルを変えられるようにする                                                             |
+| `ghGlance.detailPanel.assignees`     | `false`          | 詳細パネルから担当者を変えられるようにする                                                             |
+| `ghGlance.detailPanel.reviewers`     | `false`          | 詳細パネルからレビュアーを変えられるようにする                                                         |
+| `ghGlance.detailPanel.titleAndDraft` | `false`          | 詳細パネルからタイトルとドラフトを変えられるようにする                                                 |
+| `ghGlance.ai.agents`                 | すべて           | **AI に頼む** で選べる AI ツールと順番：`claudeCode`、`copilotChat`、`claudeChat`、`clipboard`         |
+| `ghGlance.ai.defaultAgent`           | `ask`            | **AI に頼む** でいつも使う AI ツール。`ask` の時は毎回選ぶ                                             |
+| `ghGlance.ai.includeDetails`         | `true`           | 本文、レビューコメント、レビュー、失敗している CI をプロンプトに入れる                                 |
+| `ghGlance.ai.instructions`           | `""`             | すべてのプロンプトに足す指示                                                                           |
+| `ghGlance.ai.claudeCode.launch`      | `extension`      | Claude Code を拡張機能（`extension`）と端末（`terminal`）のどちらで開くか                              |
+| `ghGlance.ai.claudeCode.command`     | `claude`         | 端末で使う Claude Code の CLI のパス                                                                   |
+| `ghGlance.ai.copilotChat.mode`       | `agent`          | 開く Copilot Chat のモード                                                                             |
+| `ghGlance.ai.claudeChat.target`      | `web`            | Claude を Web（`web`）とデスクトップアプリ（`desktop`）のどちらで開くか                                |
 
 ## 動作環境
 

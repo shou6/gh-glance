@@ -1,4 +1,5 @@
 import type { GraphQLRequest } from './queries';
+import type { DiffSide } from './prDiff';
 
 /** 詳細パネルからできる操作 */
 export type ItemAction =
@@ -124,5 +125,82 @@ export function buildResolveThreadRequest(threadId: string): GraphQLRequest {
   resolveReviewThread(input: { threadId: $threadId }) { thread { id } }
 }`,
     variables: { threadId },
+  };
+}
+
+/** まだ送っていない、行へのコメント。送るまでは詳細パネルが持つ */
+export interface PendingComment {
+  /** パネルの中で見分ける番号 */
+  id: number;
+  path: string;
+  side: DiffSide;
+  line: number;
+  body: string;
+}
+
+/** レビューを送る時の GitHub のイベント */
+export type ReviewEvent = 'COMMENT' | 'APPROVE' | 'REQUEST_CHANGES';
+
+export function reviewEvent(action: 'reviewComment' | 'approve' | 'requestChanges'): ReviewEvent {
+  switch (action) {
+    case 'reviewComment':
+      return 'COMMENT';
+    case 'approve':
+      return 'APPROVE';
+    case 'requestChanges':
+      return 'REQUEST_CHANGES';
+  }
+}
+
+/** 保留中のレビューを作る mutation。行へのコメントは、このレビューに 1 つずつ足す */
+export function buildStartReviewRequest(pullRequestId: string): GraphQLRequest {
+  return {
+    query: `mutation($pullRequestId: ID!) {
+  addPullRequestReview(input: { pullRequestId: $pullRequestId }) { pullRequestReview { id } }
+}`,
+    variables: { pullRequestId },
+  };
+}
+
+/** 保留中のレビューに行へのコメントを足す mutation。値はすべて変数で渡す */
+export function buildReviewThreadRequest(
+  reviewId: string,
+  comment: PendingComment
+): GraphQLRequest {
+  return {
+    query: `mutation($reviewId: ID!, $path: String!, $line: Int!, $side: DiffSide!, $body: String!) {
+  addPullRequestReviewThread(input: { pullRequestReviewId: $reviewId, path: $path, line: $line, side: $side, body: $body }) { thread { id } }
+}`,
+    variables: {
+      reviewId,
+      path: comment.path,
+      line: comment.line,
+      side: comment.side,
+      body: comment.body,
+    },
+  };
+}
+
+/** 保留中のレビューを送る mutation */
+export function buildSubmitReviewRequest(
+  reviewId: string,
+  event: ReviewEvent,
+  body: string
+): GraphQLRequest {
+  return {
+    query: `mutation($reviewId: ID!, $event: PullRequestReviewEvent!, $body: String) {
+  submitPullRequestReview(input: { pullRequestReviewId: $reviewId, event: $event, body: $body }) { pullRequestReview { id } }
+}`,
+    variables: { reviewId, event, body },
+  };
+}
+
+/** 送れなかった保留中のレビューを消す mutation */
+export function buildDeleteReviewRequest(reviewId: string): GraphQLRequest {
+  return {
+    query: `mutation($reviewId: ID!) {
+  deletePullRequestReview(input: { pullRequestReviewId: $reviewId }) { pullRequestReview { id } }
+}`,
+    variables: { reviewId },
   };
 }

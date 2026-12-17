@@ -23,6 +23,8 @@ export interface ReviewLineComment {
   path: string;
   line: number | undefined;
   bodyHtml: string;
+  /** コメントした行までの差分（ハンク 1 つ） */
+  diffHunk?: string;
 }
 
 /** 未解決のレビューのスレッド */
@@ -33,6 +35,8 @@ export interface DetailThread {
   line: number | undefined;
   isOutdated: boolean;
   comments: DetailComment[];
+  /** 最初のコメントを付けた行までの差分 */
+  diffHunk?: string;
 }
 
 /** CI のチェック 1 つ */
@@ -45,6 +49,8 @@ export interface DetailCheck {
 /** 詳細パネルに出す Issue または PR */
 export interface ItemDetail {
   kind: 'issue' | 'pullRequest';
+  /** PR の node ID。行へのコメント付きのレビューを送る時に使う */
+  pullRequestId?: string;
   number: number;
   title: string;
   url: string;
@@ -88,7 +94,7 @@ const QUERY = `query($url: URI!) {
       comments(last: 50) { nodes { ${COMMENT_FIELDS} } }
     }
     ... on PullRequest {
-      number title url state createdAt bodyHTML viewerDidAuthor
+      id number title url state createdAt bodyHTML viewerDidAuthor
       isDraft headRefName baseRefName reviewDecision mergeable
       author { login }
       repository { nameWithOwner }
@@ -99,12 +105,12 @@ const QUERY = `query($url: URI!) {
         nodes { requestedReviewer { __typename ... on User { login } ... on Team { combinedSlug } } }
       }
       reviews(last: 30) {
-        nodes { state ${COMMENT_FIELDS} comments(first: 30) { nodes { path line originalLine bodyHTML } } }
+        nodes { state ${COMMENT_FIELDS} comments(first: 30) { nodes { path line originalLine bodyHTML diffHunk } } }
       }
       reviewThreads(first: 50) {
         nodes {
           id isResolved isOutdated path line
-          comments(first: 20) { nodes { ${COMMENT_FIELDS} } }
+          comments(first: 20) { nodes { ${COMMENT_FIELDS} diffHunk } }
         }
       }
       commits(last: 1) {
@@ -169,9 +175,16 @@ function lineComments(value: unknown): ReviewLineComment[] {
       return [];
     }
     const line = num(node.line) || num(node.originalLine);
-    return [
-      { path: str(node.path), line: line > 0 ? line : undefined, bodyHtml: str(node.bodyHTML) },
-    ];
+    const parsed: ReviewLineComment = {
+      path: str(node.path),
+      line: line > 0 ? line : undefined,
+      bodyHtml: str(node.bodyHTML),
+    };
+    const hunk = str(node.diffHunk);
+    if (hunk !== '') {
+      parsed.diffHunk = hunk;
+    }
+    return [parsed];
   });
 }
 
@@ -204,15 +217,19 @@ function threads(value: unknown, resolved: boolean): DetailThread[] {
       return [];
     }
     const line = num(thread.line);
-    return [
-      {
-        id: str(thread.id),
-        path: str(thread.path),
-        line: line > 0 ? line : undefined,
-        isOutdated: thread.isOutdated === true,
-        comments: comments(thread.comments),
-      },
-    ];
+    const parsed: DetailThread = {
+      id: str(thread.id),
+      path: str(thread.path),
+      line: line > 0 ? line : undefined,
+      isOutdated: thread.isOutdated === true,
+      comments: comments(thread.comments),
+    };
+    const first = nodes(thread.comments)[0];
+    const hunk = isObject(first) ? str(first.diffHunk) : '';
+    if (hunk !== '') {
+      parsed.diffHunk = hunk;
+    }
+    return [parsed];
   });
 }
 
@@ -334,6 +351,10 @@ export function parseItemDetail(body: string): ItemDetail {
     const base = optionalStr(resource.baseRefName);
     const decision = oneOf(resource.reviewDecision, REVIEW_DECISIONS);
     const mergeable = oneOf(resource.mergeable, MERGEABLES);
+    const id = optionalStr(resource.id);
+    if (id) {
+      detail.pullRequestId = id;
+    }
     if (head) {
       detail.headRefName = head;
     }
