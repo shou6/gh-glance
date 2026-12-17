@@ -190,5 +190,22 @@
   "Select reviewers": "レビュアーを選んでください",
   "Edit the title of {0}#{1}": "{0}#{1} のタイトル",
   "Edit {0}": "{0}を編集",
-  "{0} resolved review comments": "解決済みのレビューコメント {0} 件"
+  "{0} resolved review comments": "解決済みのレビューコメント {0} 件",
+  "Files Changed": "変更されたファイル",
+  "Loading changes...": "変更を読み込んでいます...",
+  "Could not load the changes: {0}": "変更を読み込めませんでした：{0}",
+  "Binary file not shown": "バイナリファイルは表示しません",
+  "No changes to show": "表示する変更はありません",
+  "Added": "追加",
+  "Deleted": "削除",
+  "Renamed from {0}": "{0} から名前を変更",
+  "Comment on this line": "この行にコメント",
+  "Write a comment on this line": "この行へのコメント",
+  "Cancel": "キャンセル",
+  "Add Review Comment": "レビューに追加",
+  "Pending": "保留中",
+  "Delete": "削除",
+  "Finish Your Review": "レビューを送る",
+  "{0} pending comments": "保留中のコメント {0} 件",
+  "{0} pending comments will be sent with the review.": "保留中のコメント {0} 件も、このレビューと一緒に送ります。"
 }

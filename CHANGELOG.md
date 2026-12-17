@@ -9,6 +9,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - New lists: Reviewed Pull Requests, Mentioned Pull Requests and Mentioned Issues. New mentions are notified. Ask AI treats reviewed pull requests as a review request
 - Assigned lists no longer repeat what you opened yourself
 - Issue lists start collapsed
+- The details panel has a Files Changed tab for pull requests. With `ghGlance.detailPanel.review` on, you can add comments to lines and send them together as one review (comment, approve or request changes). Pending comments are kept while the panel is open
+- Review comments in the details panel show the lines they refer to
 - The right column of the details panel stays in view while scrolling when it sits beside the conversation
 
 ## [0.1.0]

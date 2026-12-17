@@ -36,39 +36,39 @@ See at a glance the issues and pull requests that need you, with review and CI s
 
 1. Install [GitHub CLI](https://cli.github.com/) and sign in with `gh auth login`.
 2. Open the **GH Glance** view in the Activity Bar.
-3. Click an item to show its details (description, CI checks, unresolved review comments, reviews and comments) in an editor tab. Use the arrow icon to open it in the browser, or right-click for more actions.
+3. Click an item to show its details (description, CI checks, unresolved review comments, reviews and comments) in an editor tab. Review comments show the lines they refer to. For pull requests, the Files Changed tab shows the diff. Use the arrow icon to open it in the browser, or right-click for more actions.
 4. Use the search icon in the view title to search across issues and pull requests.
 5. Click the sparkle icon on an item to ask an AI tool about it.
 
 ## Settings
 
-| Setting                              | Default          | Description                                                                                      |
-| ------------------------------------ | ---------------- | ------------------------------------------------------------------------------------------------ |
-| `ghGlance.hosts`                     | `["github.com"]` | Hosts to show, as signed in with `gh auth login`                                                 |
-| `ghGlance.extraQualifiers`           | `""`             | Search qualifiers added to every list, for example `org:my-company`                              |
-| `ghGlance.includeTeamReviewRequests` | `true`           | Include review requests sent to your teams                                                       |
-| `ghGlance.refreshInterval`           | `5`              | Minutes between automatic refreshes. `0` turns it off                                            |
-| `ghGlance.maxItems`                  | `30`             | Maximum items in each list (1-100)                                                               |
-| `ghGlance.notifications.enabled`     | `true`           | Show notifications on changes                                                                    |
-| `ghGlance.statusBar.enabled`         | `true`           | Show counts in the status bar                                                                    |
-| `ghGlance.ghPath`                    | `gh`             | Path to `gh` when it is not on the PATH that VS Code sees                                        |
-| `ghGlance.detailPanel.comment`       | `false`          | Allow commenting from the details panel                                                          |
-| `ghGlance.detailPanel.review`        | `false`          | Allow commenting as a review, approving or requesting changes from the details panel             |
-| `ghGlance.detailPanel.merge`         | `false`          | Allow merging from the details panel                                                             |
-| `ghGlance.detailPanel.closeReopen`   | `false`          | Allow closing and reopening from the details panel                                               |
-| `ghGlance.detailPanel.reviewThreads` | `false`          | Allow replying to and resolving review comments from the details panel                           |
-| `ghGlance.detailPanel.labels`        | `false`          | Allow changing labels from the details panel                                                     |
-| `ghGlance.detailPanel.assignees`     | `false`          | Allow changing assignees from the details panel                                                  |
-| `ghGlance.detailPanel.reviewers`     | `false`          | Allow changing reviewers from the details panel                                                  |
-| `ghGlance.detailPanel.titleAndDraft` | `false`          | Allow editing the title and switching draft from the details panel                               |
-| `ghGlance.ai.agents`                 | all              | AI tools offered by **Ask AI**, in order: `claudeCode`, `copilotChat`, `claudeChat`, `clipboard` |
-| `ghGlance.ai.defaultAgent`           | `ask`            | AI tool that **Ask AI** always uses. `ask` lets you choose each time                             |
-| `ghGlance.ai.includeDetails`         | `true`           | Add the description, review comments, reviews and failing CI checks to the prompt                |
-| `ghGlance.ai.instructions`           | `""`             | Instructions added to every prompt                                                               |
-| `ghGlance.ai.claudeCode.launch`      | `extension`      | Start Claude Code in the `extension` or in a `terminal`                                          |
-| `ghGlance.ai.claudeCode.command`     | `claude`         | Path to the Claude Code CLI for the terminal                                                     |
-| `ghGlance.ai.copilotChat.mode`       | `agent`          | Copilot Chat mode to open                                                                        |
-| `ghGlance.ai.claudeChat.target`      | `web`            | Open Claude on the `web` or in the `desktop` app                                                 |
+| Setting                              | Default          | Description                                                                                               |
+| ------------------------------------ | ---------------- | --------------------------------------------------------------------------------------------------------- |
+| `ghGlance.hosts`                     | `["github.com"]` | Hosts to show, as signed in with `gh auth login`                                                          |
+| `ghGlance.extraQualifiers`           | `""`             | Search qualifiers added to every list, for example `org:my-company`                                       |
+| `ghGlance.includeTeamReviewRequests` | `true`           | Include review requests sent to your teams                                                                |
+| `ghGlance.refreshInterval`           | `5`              | Minutes between automatic refreshes. `0` turns it off                                                     |
+| `ghGlance.maxItems`                  | `30`             | Maximum items in each list (1-100)                                                                        |
+| `ghGlance.notifications.enabled`     | `true`           | Show notifications on changes                                                                             |
+| `ghGlance.statusBar.enabled`         | `true`           | Show counts in the status bar                                                                             |
+| `ghGlance.ghPath`                    | `gh`             | Path to `gh` when it is not on the PATH that VS Code sees                                                 |
+| `ghGlance.detailPanel.comment`       | `false`          | Allow commenting from the details panel                                                                   |
+| `ghGlance.detailPanel.review`        | `false`          | Allow commenting as a review, approving or requesting changes, with line comments, from the details panel |
+| `ghGlance.detailPanel.merge`         | `false`          | Allow merging from the details panel                                                                      |
+| `ghGlance.detailPanel.closeReopen`   | `false`          | Allow closing and reopening from the details panel                                                        |
+| `ghGlance.detailPanel.reviewThreads` | `false`          | Allow replying to and resolving review comments from the details panel                                    |
+| `ghGlance.detailPanel.labels`        | `false`          | Allow changing labels from the details panel                                                              |
+| `ghGlance.detailPanel.assignees`     | `false`          | Allow changing assignees from the details panel                                                           |
+| `ghGlance.detailPanel.reviewers`     | `false`          | Allow changing reviewers from the details panel                                                           |
+| `ghGlance.detailPanel.titleAndDraft` | `false`          | Allow editing the title and switching draft from the details panel                                        |
+| `ghGlance.ai.agents`                 | all              | AI tools offered by **Ask AI**, in order: `claudeCode`, `copilotChat`, `claudeChat`, `clipboard`          |
+| `ghGlance.ai.defaultAgent`           | `ask`            | AI tool that **Ask AI** always uses. `ask` lets you choose each time                                      |
+| `ghGlance.ai.includeDetails`         | `true`           | Add the description, review comments, reviews and failing CI checks to the prompt                         |
+| `ghGlance.ai.instructions`           | `""`             | Instructions added to every prompt                                                                        |
+| `ghGlance.ai.claudeCode.launch`      | `extension`      | Start Claude Code in the `extension` or in a `terminal`                                                   |
+| `ghGlance.ai.claudeCode.command`     | `claude`         | Path to the Claude Code CLI for the terminal                                                              |
+| `ghGlance.ai.copilotChat.mode`       | `agent`          | Copilot Chat mode to open                                                                                 |
+| `ghGlance.ai.claudeChat.target`      | `web`            | Open Claude on the `web` or in the `desktop` app                                                          |
 
 ## Requirements
 
