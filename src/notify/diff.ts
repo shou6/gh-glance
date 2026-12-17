@@ -7,6 +7,7 @@ export type ChangeEvent =
   | { type: 'checksFailed'; item: WorkItem }
   | { type: 'approved'; item: WorkItem }
   | { type: 'changesRequested'; item: WorkItem }
+  | { type: 'commented'; item: WorkItem }
   | { type: 'mentioned'; item: WorkItem };
 
 function itemsOf(categories: CategoryResult[], id: CategoryId): WorkItem[] {
@@ -70,6 +71,8 @@ export function diffDashboards(
         events.push({ type: 'approved', item });
       } else if (item.reviewState === 'changesRequested') {
         events.push({ type: 'changesRequested', item });
+      } else if (item.reviewState === 'commented') {
+        events.push({ type: 'commented', item });
       }
     }
   }

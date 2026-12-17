@@ -76,24 +76,41 @@ function latestReviews(value: unknown): { author: string; state: string }[] {
 
 /**
  * PR のレビューの進み具合。
- * 変更を要求したレビュアーにもう一度依頼している時は、その要求は対応済みとみなして待ちにする
+ * もう一度依頼しているレビュアーの変更の要求やコメントは、対応済みとみなして待ちにする。
+ * コメントだけのレビューは、GitHub が依頼を外すので、待ちにも承認にも入らない。
+ * 作者が自分のスレッドに返信した時のレビューは数えない
  */
 function reviewStateOf(
   decision: ReviewDecision | undefined,
+  author: string | undefined,
   pending: string[],
-  reviews: { author: string; state: string }[]
+  opinionated: { author: string; state: string }[],
+  latest: { author: string; state: string }[]
 ): ReviewState {
-  const open = reviews.filter((review) => !pending.includes(review.author));
+  const isOpen = (review: { author: string }) =>
+    review.author !== author && !pending.includes(review.author);
+  const decided = opinionated.filter(isOpen);
   if (
     decision === 'CHANGES_REQUESTED' ||
-    open.some((review) => review.state === 'CHANGES_REQUESTED')
+    decided.some((review) => review.state === 'CHANGES_REQUESTED')
   ) {
     return 'changesRequested';
+  }
+  // 承認したあとのコメントは、承認を取り消すものではない
+  const approvers = new Set(
+    decided.filter((review) => review.state === 'APPROVED').map((review) => review.author)
+  );
+  if (
+    latest.some(
+      (review) => isOpen(review) && review.state === 'COMMENTED' && !approvers.has(review.author)
+    )
+  ) {
+    return 'commented';
   }
   if (pending.length > 0) {
     return 'waiting';
   }
-  if (decision === 'APPROVED' || open.some((review) => review.state === 'APPROVED')) {
+  if (decision === 'APPROVED' || approvers.size > 0) {
     return 'approved';
   }
   return 'noReviewer';
@@ -141,8 +158,10 @@ function parseItem(node: unknown): WorkItem | undefined {
     item.pendingReviewers = pendingReviewers(node.reviewRequests);
     item.reviewState = reviewStateOf(
       reviewDecision,
+      item.author,
       item.pendingReviewers,
-      latestReviews(node.latestOpinionatedReviews)
+      latestReviews(node.latestOpinionatedReviews),
+      latestReviews(node.latestReviews)
     );
   }
   return item.url === '' ? undefined : item;

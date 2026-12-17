@@ -27,7 +27,8 @@ export const CATEGORIES: readonly CategoryDefinition[] = [
   },
   {
     id: 'mentionedPullRequests',
-    qualifier: 'is:pr is:open mentions:@me -author:@me -assignee:@me',
+    // レビューを頼まれた PR はレビュー依頼に出る
+    qualifier: 'is:pr is:open mentions:@me -author:@me -assignee:@me -review-requested:@me',
   },
   { id: 'createdIssues', qualifier: 'is:issue is:open author:@me' },
   { id: 'assignedIssues', qualifier: 'is:issue is:open assignee:@me -author:@me' },
@@ -64,6 +65,7 @@ const ITEM_FIELDS = `
       ... on Team { slug organization { login } }
     } } }
     latestOpinionatedReviews(first: 10) { nodes { state author { login } } }
+    latestReviews(first: 10) { nodes { state author { login } } }
   }`;
 
 function buildQuery(count: number): string {

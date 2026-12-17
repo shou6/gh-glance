@@ -5,7 +5,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-- My Pull Requests are grouped into Changes Requested, Waiting for Review (with the pending reviewers), Approved and No Reviewers. Review status now also works in repositories without required reviews, including the icons, notifications and status bar count
+- My Pull Requests are grouped into Needs Your Action (changes requested, or review comments only), Waiting for Review (with the pending reviewers), Approved and No Reviewers. Review status now also works in repositories without required reviews, including the icons, notifications and status bar count
 - New lists: Reviewed Pull Requests, Mentioned Pull Requests and Mentioned Issues. New mentions are notified. Ask AI treats reviewed pull requests as a review request
 - Assigned lists no longer repeat what you opened yourself
 - Issue lists start collapsed

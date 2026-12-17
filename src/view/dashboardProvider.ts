@@ -1,7 +1,8 @@
 import * as vscode from 'vscode';
 import { GhError } from '../github/ghClient';
-import type { CategoryId, CategoryResult, ReviewState, WorkItem } from '../github/model';
+import type { CategoryId, CategoryResult, WorkItem } from '../github/model';
 import {
+  ReviewGroupId,
   ViewKind,
   categoriesForView,
   categoryDescription,
@@ -27,7 +28,7 @@ export type DashboardNode =
   | { kind: 'host'; state: HostState }
   | { kind: 'category'; host: string; category: CategoryResult }
   /** 自分の PR を、レビューの進み具合で分けた小分類 */
-  | { kind: 'group'; host: string; state: ReviewState; items: WorkItem[] }
+  | { kind: 'group'; host: string; id: ReviewGroupId; items: WorkItem[] }
   | { kind: 'item'; host: string; categoryId: CategoryId; item: WorkItem }
   | {
       kind: 'message';
@@ -70,9 +71,11 @@ export class DashboardProvider implements vscode.TreeDataProvider<DashboardNode>
         return this.hostChildren(node.state);
       case 'category':
         if (node.category.id === 'createdPullRequests') {
-          return reviewGroups(node.category.items).map(
-            (group): DashboardNode => ({ kind: 'group', host: node.host, ...group })
-          );
+          return reviewGroups(node.category.items).map((group): DashboardNode => ({
+            kind: 'group',
+            host: node.host,
+            ...group,
+          }));
         }
         return node.category.items.map((item) => ({
           kind: 'item',
@@ -122,12 +125,12 @@ export class DashboardProvider implements vscode.TreeDataProvider<DashboardNode>
       }
       case 'group': {
         const treeItem = new vscode.TreeItem(
-          reviewGroupLabel(vscode.l10n.t, node.state),
+          reviewGroupLabel(vscode.l10n.t, node.id),
           vscode.TreeItemCollapsibleState.Expanded
         );
-        treeItem.id = node.host + '/createdPullRequests/' + node.state;
+        treeItem.id = node.host + '/createdPullRequests/' + node.id;
         treeItem.description = String(node.items.length);
-        treeItem.iconPath = new vscode.ThemeIcon(GROUP_ICONS[node.state]);
+        treeItem.iconPath = new vscode.ThemeIcon(GROUP_ICONS[node.id]);
         treeItem.contextValue = 'group';
         return treeItem;
       }
@@ -190,20 +193,18 @@ export class DashboardProvider implements vscode.TreeDataProvider<DashboardNode>
       });
     }
     nodes.push(
-      ...categoriesForView(this.view, state.categories).map(
-        (category): DashboardNode => ({
-          kind: 'category',
-          host: state.host,
-          category,
-        })
-      )
+      ...categoriesForView(this.view, state.categories).map((category): DashboardNode => ({
+        kind: 'category',
+        host: state.host,
+        category,
+      }))
     );
     return nodes;
   }
 }
 
-const GROUP_ICONS: Record<ReviewState, string> = {
-  changesRequested: 'request-changes',
+const GROUP_ICONS: Record<ReviewGroupId, string> = {
+  needsAction: 'request-changes',
   waiting: 'clock',
   approved: 'check',
   noReviewer: 'person',

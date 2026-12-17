@@ -16,7 +16,7 @@ export type ReviewDecision = 'APPROVED' | 'CHANGES_REQUESTED' | 'REVIEW_REQUIRED
  * PR のレビューの進み具合。reviewDecision は必須レビューのあるリポジトリでしか値が入らないので、
  * 依頼先とレビュアーごとの最新のレビューから決める
  */
-export type ReviewState = 'changesRequested' | 'waiting' | 'approved' | 'noReviewer';
+export type ReviewState = 'changesRequested' | 'commented' | 'waiting' | 'approved' | 'noReviewer';
 
 /** PR の最新のコミットの CI の結果（GitHub の statusCheckRollup.state） */
 export type CheckState = 'SUCCESS' | 'FAILURE' | 'ERROR' | 'PENDING' | 'EXPECTED';

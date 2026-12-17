@@ -42,32 +42,48 @@ export function categoryExpanded(id: CategoryId): boolean {
   return !isIssueCategory(id);
 }
 
+/** 自分の PR の分類。変更の要求とコメントは、どちらも自分の対応を待っているのでまとめる */
+export type ReviewGroupId = 'needsAction' | 'waiting' | 'approved' | 'noReviewer';
+
+function reviewGroupOf(state: ReviewState | undefined): ReviewGroupId {
+  switch (state) {
+    case 'changesRequested':
+    case 'commented':
+      return 'needsAction';
+    case 'waiting':
+    case 'approved':
+      return state;
+    default:
+      return 'noReviewer';
+  }
+}
+
 /** 自分の PR を分ける順。対応が要るものを先に置く */
-const REVIEW_GROUP_ORDER: readonly ReviewState[] = [
-  'changesRequested',
+const REVIEW_GROUP_ORDER: readonly ReviewGroupId[] = [
+  'needsAction',
   'waiting',
   'approved',
   'noReviewer',
 ];
 
 export interface ReviewGroup {
-  state: ReviewState;
+  id: ReviewGroupId;
   items: WorkItem[];
 }
 
 /** 自分の PR をレビューの進み具合で分ける。項目の無い分類は返さない */
 export function reviewGroups(items: WorkItem[]): ReviewGroup[] {
-  return REVIEW_GROUP_ORDER.map((state) => ({
-    state,
-    items: items.filter((item) => (item.reviewState ?? 'noReviewer') === state),
+  return REVIEW_GROUP_ORDER.map((id) => ({
+    id,
+    items: items.filter((item) => reviewGroupOf(item.reviewState) === id),
   })).filter((group) => group.items.length > 0);
 }
 
 /** 自分の PR の分類の名前 */
-export function reviewGroupLabel(t: Translate, state: ReviewState): string {
-  switch (state) {
-    case 'changesRequested':
-      return t('Changes Requested');
+export function reviewGroupLabel(t: Translate, id: ReviewGroupId): string {
+  switch (id) {
+    case 'needsAction':
+      return t('Needs Your Action');
     case 'waiting':
       return t('Waiting for Review');
     case 'approved':
@@ -118,6 +134,8 @@ function reviewStateText(t: Translate, state: ReviewState): string {
   switch (state) {
     case 'changesRequested':
       return t('Changes requested');
+    case 'commented':
+      return t('Review comments');
     case 'waiting':
       return t('Waiting for review');
     case 'approved':
@@ -166,7 +184,11 @@ export function itemDescription(
     if (item.isDraft) {
       parts.push(t('Draft'));
     }
-    if (item.reviewState === 'approved' || item.reviewState === 'changesRequested') {
+    if (
+      item.reviewState === 'approved' ||
+      item.reviewState === 'changesRequested' ||
+      item.reviewState === 'commented'
+    ) {
       parts.push(reviewStateText(t, item.reviewState));
     }
     if (
@@ -211,7 +233,7 @@ export function itemIcon(item: WorkItem): ItemIcon {
   if (isFailing(item.checkState) || item.mergeable === 'CONFLICTING') {
     return { id, color: 'charts.red' };
   }
-  if (item.reviewState === 'changesRequested') {
+  if (item.reviewState === 'changesRequested' || item.reviewState === 'commented') {
     return { id, color: 'charts.orange' };
   }
   if (isRunning(item.checkState)) {
@@ -284,6 +306,8 @@ export function notificationMessage(t: Translate, event: ChangeEvent): string {
       return t('Approved: {0}', target);
     case 'changesRequested':
       return t('Changes requested: {0}', target);
+    case 'commented':
+      return t('Review comments: {0}', target);
     case 'mentioned':
       return t('Mentioned you: {0}', target);
   }
@@ -304,6 +328,7 @@ export function summarize(categories: CategoryResult[]): Summary {
       !item.isDraft &&
       (isFailing(item.checkState) ||
         item.reviewState === 'changesRequested' ||
+        item.reviewState === 'commented' ||
         item.mergeable === 'CONFLICTING')
   ).length;
   return { reviewRequests: find('reviewRequests')?.totalCount ?? 0, needsAttention };
