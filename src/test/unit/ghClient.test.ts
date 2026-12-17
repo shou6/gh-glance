@@ -247,3 +247,102 @@ suite('GhClient.mutate', () => {
     assert.ok(calls[0].args.includes('id=T_1'));
   });
 });
+
+/** 呼ばれた順に、決まった結果を返す */
+function sequenceRunner(results: { stdout?: string; stderr?: string; code?: number }[]) {
+  const calls: string[][] = [];
+  const run: CommandRunner = async (_file, args) => {
+    const result = results[calls.length] ?? {};
+    calls.push(args);
+    return { stdout: result.stdout ?? '', stderr: result.stderr ?? '', code: result.code ?? 0 };
+  };
+  return { run, calls };
+}
+
+const ok = (data: unknown) => ({ stdout: JSON.stringify({ data }) });
+const comments = [
+  { id: 1, path: 'src/a.ts', side: 'RIGHT' as const, line: 3, body: 'one' },
+  { id: 2, path: 'src/b.ts', side: 'LEFT' as const, line: 9, body: 'two' },
+];
+
+suite('GhClient.fetchPullRequestDiff', () => {
+  test('gh pr diff を色なしで動かし、出力を返す', async () => {
+    const { run, calls } = fakeRunner({ stdout: 'diff --git a/x b/x' });
+    const diff = await new GhClient(run).fetchPullRequestDiff(
+      'https://github.com/acme/web/pull/12'
+    );
+    assert.strictEqual(diff, 'diff --git a/x b/x');
+    assert.deepStrictEqual(calls[0].args, [
+      'pr',
+      'diff',
+      'https://github.com/acme/web/pull/12',
+      '--color=never',
+    ]);
+  });
+
+  test('失敗した時は stderr をエラーにする（差分が大きすぎるなど）', async () => {
+    const { run } = fakeRunner({ code: 1, stderr: 'HTTP 406: diff too large' });
+    await assert.rejects(
+      new GhClient(run).fetchPullRequestDiff('https://github.com/acme/web/pull/12'),
+      /too large/
+    );
+  });
+});
+
+suite('GhClient.submitReview', () => {
+  test('保留中のレビューを作り、行へのコメントを 1 つずつ足して、まとめて送る', async () => {
+    const { run, calls } = sequenceRunner([
+      ok({ addPullRequestReview: { pullRequestReview: { id: 'PRR_9' } } }),
+      ok({ addPullRequestReviewThread: { thread: { id: 'T1' } } }),
+      ok({ addPullRequestReviewThread: { thread: { id: 'T2' } } }),
+      ok({ submitPullRequestReview: { pullRequestReview: { id: 'PRR_9' } } }),
+    ]);
+    await new GhClient(run).submitReview('github.com', 'PR_1', 'COMMENT', '', comments);
+    assert.strictEqual(calls.length, 4);
+    assert.ok(calls[0].includes('pullRequestId=PR_1'));
+    assert.ok(calls[1].includes('reviewId=PRR_9'));
+    assert.ok(calls[1].includes('path=src/a.ts'));
+    assert.strictEqual(calls[1][calls[1].indexOf('line=3') - 1], '-F');
+    assert.ok(calls[2].includes('side=LEFT'));
+    assert.ok(calls[3].includes('event=COMMENT'));
+    assert.ok(calls[3].some((a) => /^query=.*submitPullRequestReview/s.test(a)));
+  });
+
+  test('途中で失敗したら、作った保留中のレビューを消してからエラーにする', async () => {
+    const { run, calls } = sequenceRunner([
+      ok({ addPullRequestReview: { pullRequestReview: { id: 'PRR_9' } } }),
+      {
+        stdout: JSON.stringify({
+          data: { addPullRequestReviewThread: null },
+          errors: [{ message: 'Line could not be resolved' }],
+        }),
+        code: 1,
+      },
+      ok({ deletePullRequestReview: { pullRequestReview: { id: 'PRR_9' } } }),
+    ]);
+    await assert.rejects(
+      new GhClient(run).submitReview('github.com', 'PR_1', 'COMMENT', '', comments),
+      /Line could not be resolved/
+    );
+    assert.strictEqual(calls.length, 3);
+    assert.ok(calls[2].some((a) => /^query=.*deletePullRequestReview/s.test(a)));
+    assert.ok(calls[2].includes('reviewId=PRR_9'));
+  });
+
+  test('保留中のレビューを作れない時（ブラウザで書きかけのレビューがあるなど）はエラーにする', async () => {
+    const { run, calls } = sequenceRunner([
+      {
+        stdout: JSON.stringify({
+          data: { addPullRequestReview: null },
+          errors: [{ message: 'User can only have one pending review per pull request' }],
+        }),
+        code: 1,
+      },
+    ]);
+    await assert.rejects(
+      new GhClient(run).submitReview('github.com', 'PR_1', 'APPROVE', 'ok', comments),
+      /one pending review/
+    );
+    assert.strictEqual(calls.length, 1);
+  });
+});

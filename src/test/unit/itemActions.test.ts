@@ -3,8 +3,13 @@ import {
   buildActionArgs,
   buildDraftArgs,
   buildEditArgs,
+  buildDeleteReviewRequest,
   buildResolveThreadRequest,
+  buildReviewThreadRequest,
+  buildStartReviewRequest,
+  buildSubmitReviewRequest,
   buildThreadReplyRequest,
+  reviewEvent,
   buildTitleArgs,
 } from '../../github/itemActions';
 
@@ -159,5 +164,53 @@ suite('レビューのスレッドへの返信と解決', () => {
     const request = buildResolveThreadRequest('PRRT_1');
     assert.deepStrictEqual(request.variables, { threadId: 'PRRT_1' });
     assert.match(request.query, /resolveReviewThread/);
+  });
+});
+
+suite('行へのコメント付きのレビュー', () => {
+  test('レビューの操作を GitHub のイベントにする', () => {
+    assert.strictEqual(reviewEvent('reviewComment'), 'COMMENT');
+    assert.strictEqual(reviewEvent('approve'), 'APPROVE');
+    assert.strictEqual(reviewEvent('requestChanges'), 'REQUEST_CHANGES');
+  });
+
+  test('保留中のレビューを作り、その ID を返させる', () => {
+    const request = buildStartReviewRequest('PR_1');
+    assert.deepStrictEqual(request.variables, { pullRequestId: 'PR_1' });
+    assert.match(
+      request.query,
+      /addPullRequestReview\(input: \{ pullRequestId: \$pullRequestId \}\)/
+    );
+    assert.match(request.query, /pullRequestReview \{ id \}/);
+  });
+
+  test('行へのコメントは、パス、行、左右、本文を変数で渡す。行は数値', () => {
+    const request = buildReviewThreadRequest('PRR_1', {
+      id: 1,
+      path: 'src/a.ts',
+      side: 'LEFT',
+      line: 7,
+      body: 'Why?',
+    });
+    assert.deepStrictEqual(request.variables, {
+      reviewId: 'PRR_1',
+      path: 'src/a.ts',
+      line: 7,
+      side: 'LEFT',
+      body: 'Why?',
+    });
+    assert.match(request.query, /addPullRequestReviewThread/);
+    assert.match(request.query, /\$side: DiffSide!/);
+    assert.ok(!request.query.includes('Why?'));
+  });
+
+  test('送る時はイベントと本文を、取り消す時は ID を渡す', () => {
+    const submit = buildSubmitReviewRequest('PRR_1', 'APPROVE', 'LGTM');
+    assert.deepStrictEqual(submit.variables, { reviewId: 'PRR_1', event: 'APPROVE', body: 'LGTM' });
+    assert.match(submit.query, /submitPullRequestReview/);
+    assert.match(submit.query, /\$event: PullRequestReviewEvent!/);
+    const remove = buildDeleteReviewRequest('PRR_1');
+    assert.deepStrictEqual(remove.variables, { reviewId: 'PRR_1' });
+    assert.match(remove.query, /deletePullRequestReview/);
   });
 });
