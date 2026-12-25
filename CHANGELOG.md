@@ -3,6 +3,11 @@
 All notable changes to this extension are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+- The details panel has an Artifacts tab for pull requests, showing the Markdown and HTML artifacts for the latest commit. HTML artifacts are shown in isolation with scripts disabled. The tab is hidden on servers without pull request artifacts
+- Tables in descriptions and comments have borders, and no longer break in the middle of words
+
 ## [0.2.0]
 
 - My Pull Requests are grouped into Needs Your Action (changes requested, or review comments only), Waiting for Review (with the pending reviewers), Approved and No Reviewers. Review status now also works in repositories without required reviews, including the icons, notifications and status bar count

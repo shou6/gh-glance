@@ -5,9 +5,9 @@ import type { CommandRunner } from './ghClient';
  * child_process.execFile で外部コマンドを動かす。シェルを通さないので、引数の中の記号が解釈されない。
  * gh.exe は .cmd ではないため、Windows でもそのまま起動できる
  */
-export const execFileRunner: CommandRunner = (file, args) =>
+export const execFileRunner: CommandRunner = (file, args, input) =>
   new Promise((resolve, reject) => {
-    execFile(
+    const child = execFile(
       file,
       args,
       {
@@ -27,4 +27,9 @@ export const execFileRunner: CommandRunner = (file, args) =>
         resolve({ stdout, stderr, code });
       }
     );
+    if (input !== undefined) {
+      // 読み終える前に相手が終わっても、結果は上の終了コードで分かる
+      child.stdin?.on('error', () => undefined);
+      child.stdin?.end(input);
+    }
   });

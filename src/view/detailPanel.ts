@@ -18,6 +18,7 @@ import type { ItemDetail, RepoOptions } from '../github/itemDetail';
 import { DiffFile, findDiffLine, parseUnifiedDiff } from '../github/prDiff';
 import type { DashboardNode } from './dashboardProvider';
 import {
+  ArtifactsView,
   ChangesView,
   HtmlContext,
   PanelActions,
@@ -78,6 +79,8 @@ interface OpenPanel {
   detail?: ItemDetail;
   /** PR の変更されたファイルと、まだ送っていない行へのコメント。パネルを閉じると消える */
   changes: ChangesView;
+  /** PR の Artifact。対応していないサーバーでは undefined */
+  artifacts?: ArtifactsView;
   nextPendingId: number;
   /** 次の表示で、入力欄の書きかけを消すか */
   resetDrafts: boolean;
@@ -154,7 +157,7 @@ export class DetailPanels implements vscode.Disposable {
       );
     }
     const client = this.controller.client;
-    // 差分は詳細と一緒に取る。差分が取れなくても、詳細は出す
+    // 差分と Artifact は詳細と一緒に取る。取れなくても、詳細は出す
     const diff =
       open.node.item.kind === 'pullRequest'
         ? client.fetchPullRequestDiff(open.node.item.url).then(
@@ -164,6 +167,17 @@ export class DetailPanels implements vscode.Disposable {
               pending: [],
             })
           )
+        : undefined;
+    const artifacts =
+      open.node.item.kind === 'pullRequest'
+        ? client
+            .fetchArtifacts(open.node.host, open.node.item.repository, open.node.item.number)
+            .then(
+              (items): ArtifactsView | undefined => (items ? { items } : undefined),
+              (err: unknown): ArtifactsView => ({
+                error: err instanceof Error ? err.message : String(err),
+              })
+            )
         : undefined;
     try {
       open.detail = await client.fetchItemDetail(open.node.host, open.node.item.url);
@@ -175,6 +189,7 @@ export class DetailPanels implements vscode.Disposable {
           pending: keepPending(open.changes.pending, loaded.files),
         };
       }
+      open.artifacts = await artifacts;
       this.render(open);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
@@ -199,7 +214,8 @@ export class DetailPanels implements vscode.Disposable {
         open.detail,
         readPanelActions(),
         this.context(open),
-        open.changes
+        open.changes,
+        open.artifacts
       );
     }
   }
