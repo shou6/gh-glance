@@ -99,6 +99,13 @@ suite('renderDetailHtml', () => {
     assert.doesNotMatch(html, /\n(table|th|td)[ ,][^\n]*border: 1px/);
   });
 
+  test('Markdown の表は語の途中で折り返さず、収まらない時は表だけを横にスクロールする', () => {
+    const html = renderDetailHtml(t, detail(), NONE, context);
+    assert.match(html, /table\[role="table"\] td \{[^}]*overflow-wrap: break-word/);
+    // GitHub が表を囲む要素の名前（綴りは GitHub の応答のまま）
+    assert.match(html, /\nmarkdown-accessiblity-table \{[^}]*overflow-x: auto/);
+  });
+
   test('CSP で nonce の付いたスクリプトだけを許す', () => {
     const html = renderDetailHtml(t, detail(), NONE, context);
     assert.match(html, /http-equiv="Content-Security-Policy"/);
