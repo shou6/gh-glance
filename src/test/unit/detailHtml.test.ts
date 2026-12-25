@@ -510,3 +510,75 @@ suite('renderDetailHtml の行へのコメントの差分', () => {
     assert.match(html, /<table class="hunk">[\s\S]*new2/);
   });
 });
+
+suite('renderDetailHtml の Artifact', () => {
+  const base = { author: 'alice', updatedAt: '2026-12-15T10:00:00Z' };
+  const markdown = {
+    ...base,
+    number: 1,
+    name: 'Review <1>',
+    kind: 'markdown' as const,
+    source: '**ok**',
+    bodyHtml: '<p><strong>ok</strong></p>',
+  };
+  const report = {
+    ...base,
+    number: 2,
+    name: 'report',
+    kind: 'html' as const,
+    source: '<style>h1 { color: red }</style><h1 title="a">R&amp;D</h1><script>alert(1)</script>',
+  };
+  const render = (artifacts?: Parameters<typeof renderDetailHtml>[5]) =>
+    renderDetailHtml(t, detail(), NONE, context, { pending: [] }, artifacts);
+
+  test('件数付きのタブに、名前、作成者、GitHub へのリンクと Markdown の本文を出す', () => {
+    const html = render({ items: [markdown] });
+    assert.match(
+      html,
+      /data-tab="artifacts"[^>]*>[^<]*Artifacts[^<]*<span class="count">1<\/span>/
+    );
+    assert.ok(html.includes('data-panel="artifacts"'));
+    assert.ok(html.includes('Review &lt;1&gt;'));
+    assert.ok(html.includes('<p><strong>ok</strong></p>'));
+    assert.ok(html.includes('href="https://github.com/acme/web/pull/12/artifacts/1"'));
+  });
+
+  test('HTML は、スクリプトも同一オリジンも許さない iframe に、エスケープして入れる', () => {
+    const html = render({ items: [report] });
+    const frame = /<iframe ([^>]*)><\/iframe>/.exec(html);
+    assert.ok(frame);
+    assert.match(frame[1], /sandbox=""/);
+    assert.ok(frame[1].includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+    assert.ok(frame[1].includes('title=&quot;a&quot;&gt;R&amp;amp;D'));
+    assert.ok(!html.includes('<script>alert(1)'));
+  });
+
+  test('iframe は CSP を引き継ぐので、HTML の Artifact がある時だけインラインの style を許す', () => {
+    assert.match(render({ items: [report] }), /style-src 'unsafe-inline'/);
+    assert.match(render({ items: [markdown] }), /style-src 'nonce-abc123'/);
+    assert.match(render({ items: [report] }), /script-src 'nonce-abc123'/);
+  });
+
+  test('HTML にできなかった Markdown は、エスケープした元の文を出す', () => {
+    const html = render({ items: [{ ...markdown, source: '<b>x</b>', bodyHtml: undefined }] });
+    assert.ok(html.includes('&lt;b&gt;x&lt;/b&gt;'));
+  });
+
+  test('無い時と読めなかった時は、その旨を出す', () => {
+    assert.ok(render({ items: [] }).includes('No artifacts for the latest commit'));
+    assert.ok(render({ error: '<x>' }).includes('Could not load the artifacts: &lt;x&gt;'));
+  });
+
+  test('対応していないサーバーと Issue では、タブを出さない', () => {
+    assert.ok(!render(undefined).includes('data-tab="artifacts"'));
+    const issue = renderDetailHtml(
+      t,
+      detail({ kind: 'issue' }),
+      NONE,
+      context,
+      { pending: [] },
+      { items: [markdown] }
+    );
+    assert.ok(!issue.includes('data-panel="artifacts"'));
+  });
+});
