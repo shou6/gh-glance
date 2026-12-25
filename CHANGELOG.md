@@ -3,7 +3,7 @@
 All notable changes to this extension are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [0.3.0]
 
 - The details panel has an Artifacts tab for pull requests, showing the Markdown and HTML artifacts for the latest commit. HTML artifacts are shown in isolation with scripts disabled. The tab is hidden on servers without pull request artifacts
 - Tables in descriptions and comments have borders, and no longer break in the middle of words
