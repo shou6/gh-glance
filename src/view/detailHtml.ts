@@ -65,6 +65,11 @@ body { margin: 0; padding: 0; color: var(--vscode-foreground); background: var(-
 a { color: var(--vscode-textLink-foreground); text-decoration: none; }
 a:hover { color: var(--vscode-textLink-activeForeground); text-decoration: underline; }
 code { font-family: var(--vscode-editor-font-family); font-size: 0.92em; }
+/* GitHub は Markdown の表に role="table" を付けて返す。差分の表には付かない。
+   panel-border は背景に近い色のテーマがあるので、線は文字の色を薄めて使う。語の途中では折り返さず、収まらない表は横にスクロールする */
+table[role="table"] { border-collapse: collapse; }
+table[role="table"] th, table[role="table"] td { padding: 6px 13px; border: 1px solid var(--vscode-panel-border); border-color: color-mix(in srgb, var(--vscode-foreground) 25%, transparent); overflow-wrap: break-word; }
+markdown-accessiblity-table { display: block; overflow-x: auto; }
 .header { padding: 20px 28px 14px; border-bottom: 1px solid var(--vscode-panel-border); display: flex; flex-direction: column; gap: 8px; }
 .title-row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 20px; }
 h1 { margin: 0; font-size: 1.6em; font-weight: 600; line-height: 1.35; }

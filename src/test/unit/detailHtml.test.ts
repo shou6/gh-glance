@@ -88,6 +88,24 @@ suite('renderDetailHtml', () => {
     assert.doesNotMatch(html.replace(media[0], ''), /position: sticky/);
   });
 
+  test('本文の Markdown の表に罫線を付け、差分の表には付けない', () => {
+    // GitHub は Markdown の表に role="table" を付けて返す
+    const html = renderDetailHtml(t, detail(), NONE, context);
+    assert.match(html, /\ntable\[role="table"\] \{[^}]*border-collapse: collapse/);
+    const cells = /\ntable\[role="table"\] th, table\[role="table"\] td \{([^}]*)\}/.exec(html);
+    assert.ok(cells, 'the cells of Markdown tables have a rule');
+    assert.match(cells[1], /border: 1px solid var\(--vscode-/);
+    assert.match(cells[1], /padding: /);
+    assert.doesNotMatch(html, /\n(table|th|td)[ ,][^\n]*border: 1px/);
+  });
+
+  test('Markdown の表は語の途中で折り返さず、収まらない時は表だけを横にスクロールする', () => {
+    const html = renderDetailHtml(t, detail(), NONE, context);
+    assert.match(html, /table\[role="table"\] td \{[^}]*overflow-wrap: break-word/);
+    // GitHub が表を囲む要素の名前（綴りは GitHub の応答のまま）
+    assert.match(html, /\nmarkdown-accessiblity-table \{[^}]*overflow-x: auto/);
+  });
+
   test('CSP で nonce の付いたスクリプトだけを許す', () => {
     const html = renderDetailHtml(t, detail(), NONE, context);
     assert.match(html, /http-equiv="Content-Security-Policy"/);
