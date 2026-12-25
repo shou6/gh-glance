@@ -1,3 +1,4 @@
+import type { Artifact } from '../github/artifacts';
 import type {
   DetailCheck,
   DetailComment,
@@ -32,6 +33,15 @@ export interface HtmlContext {
   now: Date;
   /** 操作が終わった後の表示。入力欄に残しておいた書きかけを消す */
   resetDrafts?: boolean;
+  /** インラインの style を許すか。HTML の Artifact を出す時だけ使う */
+  allowInlineStyle?: boolean;
+}
+
+/** PR の「Artifacts」のタブに出すもの */
+export interface ArtifactsView {
+  items?: Artifact[];
+  /** 読めなかった理由 */
+  error?: string;
 }
 
 /** PR の「変更されたファイル」のタブに出すもの */
@@ -144,12 +154,19 @@ details.resolved > .card { margin-top: 8px; opacity: 0.85; }
 .tab { height: 32px; border-radius: 4px 4px 0 0; border-bottom: 2px solid transparent; color: var(--vscode-descriptionForeground); }
 .tab.active { color: var(--vscode-foreground); border-bottom-color: var(--vscode-focusBorder); font-weight: 600; }
 .tab-panel { display: flex; flex-direction: column; gap: 20px; }
-body.files-tab .rail { display: none; }
+body.wide-tab .rail { display: none; }
 details.file { border: 1px solid var(--vscode-panel-border); border-radius: 6px; overflow: hidden; }
 details.file + details.file { margin-top: 12px; }
 details.file > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 12px; background: var(--vscode-editorWidget-background); cursor: pointer; }
 details.file > summary .path { color: var(--vscode-textPreformat-foreground); overflow-wrap: anywhere; }
 details.file > .empty { margin: 8px 12px; }
+details.file > .artifact-body { padding: 8px 16px; border-top: 1px solid var(--vscode-panel-border); overflow-wrap: anywhere; }
+.artifact-body img { max-width: 100%; }
+.artifact-body pre { padding: 8px; overflow-x: auto; background: var(--vscode-textCodeBlock-background); }
+/* 中の高さは分からないので、下端をつかんで変えられるようにする。背景はブラウザーと同じ白にする */
+details.file > .artifact-frame { height: 70vh; min-height: 200px; resize: vertical; overflow: hidden; border-top: 1px solid var(--vscode-panel-border); }
+.artifact-frame iframe { display: block; width: 100%; height: calc(100% - 14px); border: none; background: #ffffff; color-scheme: light; }
+.artifact-link { margin-left: auto; }
 .stat-add { color: var(--vscode-charts-green); }
 .stat-del { color: var(--vscode-charts-red); }
 .diff-scroll { overflow-x: auto; }
@@ -228,7 +245,7 @@ function showTab(name) {
   for (const panel of document.querySelectorAll('.tab-panel')) {
     panel.hidden = panel.dataset.panel !== name;
   }
-  document.body.classList.toggle('files-tab', name === 'files');
+  document.body.classList.toggle('wide-tab', name !== 'conversation');
   state.tab = name;
   save();
 }
@@ -341,7 +358,9 @@ function page(title: string, content: string, context: HtmlContext): string {
   const csp = [
     "default-src 'none'",
     'img-src https: data: ' + context.cspSource,
-    "style-src 'nonce-" + context.nonce + "'",
+    context.allowInlineStyle
+      ? "style-src 'unsafe-inline'"
+      : "style-src 'nonce-" + context.nonce + "'",
     "script-src 'nonce-" + context.nonce + "'",
   ].join('; ');
   return `<!DOCTYPE html>
@@ -882,14 +901,62 @@ function replySection(
   )}"></textarea><div class="buttons">${buttons.join('')}</div></div>`;
 }
 
-/** PR の「やり取り」と「変更されたファイル」のタブ */
-function tabsHtml(t: Translate, changes: ChangesView): string {
+/**
+ * Artifact 1 つ。HTML は他人が書いたもので無害化されていないので、sandbox を空にした iframe に入れ、
+ * スクリプト、フォーム、パネルへのアクセスを止める
+ */
+function artifactHtml(t: Translate, artifact: Artifact, prUrl: string, now: Date): string {
+  const name = escapeHtml(artifact.name);
+  const url = escapeHtml(prUrl + '/artifacts/' + artifact.number);
+  const summary = `<summary><strong>${name}</strong><span class="who">${escapeHtml(
+    artifact.author ?? 'ghost'
+  )}${when(t, artifact.updatedAt, now)}</span><a class="artifact-link" href="${url}">${escapeHtml(
+    t('Open in Browser')
+  )}</a></summary>`;
+  const body =
+    artifact.kind === 'html'
+      ? `<div class="artifact-frame"><iframe sandbox="" title="${name}" srcdoc="${escapeHtml(
+          artifact.source
+        )}"></iframe></div>`
+      : `<div class="artifact-body">${
+          artifact.bodyHtml ?? `<pre>${escapeHtml(artifact.source)}</pre>`
+        }</div>`;
+  return `<details class="file" open>${summary}${body}</details>`;
+}
+
+/** 「Artifacts」のタブの中身 */
+function artifactsSection(
+  t: Translate,
+  artifacts: ArtifactsView,
+  prUrl: string,
+  now: Date
+): string {
+  if (artifacts.error !== undefined) {
+    return `<p class="empty">${escapeHtml(
+      t('Could not load the artifacts: {0}', artifacts.error)
+    )}</p>`;
+  }
+  const items = artifacts.items ?? [];
+  if (items.length === 0) {
+    return `<p class="empty">${escapeHtml(t('No artifacts for the latest commit'))}</p>`;
+  }
+  return `<div>${items.map((item) => artifactHtml(t, item, prUrl, now)).join('')}</div>`;
+}
+
+/** PR の「やり取り」「変更されたファイル」「Artifacts」のタブ */
+function tabsHtml(t: Translate, changes: ChangesView, artifacts?: ArtifactsView): string {
+  const artifactCount = artifacts?.items
+    ? ` <span class="count">${artifacts.items.length}</span>`
+    : '';
+  const artifactTab = artifacts
+    ? `<button class="tab" role="tab" data-tab="artifacts">${escapeHtml(t('Artifacts'))}${artifactCount}</button>`
+    : '';
   const count = changes.files ? ` <span class="count">${changes.files.length}</span>` : '';
   return `<nav class="tabs" role="tablist"><button class="tab active" role="tab" data-tab="conversation">${escapeHtml(
     t('Conversation')
   )}</button><button class="tab" role="tab" data-tab="files">${escapeHtml(
     t('Files Changed')
-  )}${count}</button></nav>`;
+  )}${count}</button>${artifactTab}</nav>`;
 }
 
 /** 詳細パネルの HTML。GitHub の本文は GitHub が整えた HTML をそのまま入れる */
@@ -898,7 +965,8 @@ export function renderDetailHtml(
   detail: ItemDetail,
   actions: PanelActions,
   context: HtmlContext,
-  changes: ChangesView = { pending: [] }
+  changes: ChangesView = { pending: [] },
+  artifacts?: ArtifactsView
 ): string {
   const isPr = detail.kind === 'pullRequest';
   const isOpen = detail.state === 'OPEN';
@@ -943,7 +1011,7 @@ export function renderDetailHtml(
 </header>
 <div class="layout">
 <main class="main">
-${isPr ? tabsHtml(t, changes) : ''}
+${isPr ? tabsHtml(t, changes, artifacts) : ''}
 <div class="tab-panel" data-panel="conversation">
 ${bodyCard(t, detail, context.now)}
 ${isPr ? threadsSection(t, detail.unresolvedThreads, detail.resolvedThreads, actions, context.now) : ''}
@@ -959,10 +1027,23 @@ ${
       )}">${filesSection(t, detail, actions, changes)}</div>`
     : ''
 }
+${
+  isPr && artifacts
+    ? `<div class="tab-panel" data-panel="artifacts" hidden>${artifactsSection(
+        t,
+        artifacts,
+        detail.url,
+        context.now
+      )}</div>`
+    : ''
+}
 </main>
 ${railSection(t, detail, actions)}
 </div>`;
-  return page('#' + detail.number + ' ' + detail.title, content, context);
+  // srcdoc の iframe はパネルの CSP を引き継ぐ。インラインの style を許さないと、HTML の見た目が崩れる
+  const allowInlineStyle =
+    isPr && (artifacts?.items ?? []).some((artifact) => artifact.kind === 'html');
+  return page('#' + detail.number + ' ' + detail.title, content, { ...context, allowInlineStyle });
 }
 
 /** 読み込み中やエラーの時の HTML */

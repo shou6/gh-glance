@@ -1,3 +1,4 @@
+import { Artifact, parseArtifacts } from './artifacts';
 import {
   PendingComment,
   ReviewEvent,
@@ -25,10 +26,11 @@ import {
 } from './parse';
 import { GraphQLRequest, buildDashboardRequest, buildSearchRequest } from './queries';
 
-/** 外部コマンドを動かす関数。本番は child_process、テストはフェイクを渡す */
+/** 外部コマンドを動かす関数。input は標準入力に渡す文字列。本番は child_process、テストはフェイクを渡す */
 export type CommandRunner = (
   file: string,
-  args: string[]
+  args: string[],
+  input?: string
 ) => Promise<{ stdout: string; stderr: string; code: number }>;
 
 /** gh が失敗した理由。画面に出す案内を分けるために使う */
@@ -113,6 +115,48 @@ export class GhClient {
   }
 
   /**
+   * PR の最新のコミットに対する Artifact。repository は owner/name。
+   * GitHub Enterprise Server など、対応していないサーバーは 404 を返すので undefined にする
+   */
+  async fetchArtifacts(
+    host: string,
+    repository: string,
+    pullNumber: number
+  ): Promise<Artifact[] | undefined> {
+    const path = `repos/${repository}/pulls/${pullNumber}/artifacts?per_page=100`;
+    const result = await this.exec(['api', '--hostname', host, path]);
+    if (result.code !== 0) {
+      const message =
+        result.stderr.trim() || result.stdout.trim() || 'gh exited with code ' + result.code;
+      if (/HTTP 404/.test(message)) {
+        return undefined;
+      }
+      throw new GhError(classifyGhFailure(message), message);
+    }
+    return Promise.all(
+      parseArtifacts(result.stdout).map(async (artifact) => {
+        const bodyHtml =
+          artifact.kind === 'markdown'
+            ? await this.renderMarkdown(host, repository, artifact.source)
+            : undefined;
+        return bodyHtml === undefined ? artifact : { ...artifact, bodyHtml };
+      })
+    );
+  }
+
+  /** Markdown を GitHub で安全な HTML にする。できなければ undefined */
+  private async renderMarkdown(
+    host: string,
+    repository: string,
+    text: string
+  ): Promise<string | undefined> {
+    const input = JSON.stringify({ text, mode: 'gfm', context: repository });
+    const args = ['api', '--hostname', host, 'markdown', '--input', '-'];
+    const result = await this.exec(args, input);
+    return result.code === 0 ? result.stdout : undefined;
+  }
+
+  /**
    * 行へのコメント付きのレビューを送る。
    * 保留中のレビューを作り、コメントを 1 つずつ足してから送る。途中で失敗したら保留中のレビューを消す
    */
@@ -171,9 +215,12 @@ export class GhClient {
   }
 
   /** gh を動かす。gh が見つからない時は notInstalled にする */
-  private async exec(args: string[]): Promise<{ stdout: string; stderr: string; code: number }> {
+  private async exec(
+    args: string[],
+    input?: string
+  ): Promise<{ stdout: string; stderr: string; code: number }> {
     try {
-      return await this.run(this.ghPath, args);
+      return await this.run(this.ghPath, args, input);
     } catch (err) {
       if (isErrno(err) && err.code === 'ENOENT') {
         throw new GhError('notInstalled', 'GitHub CLI (gh) was not found.');

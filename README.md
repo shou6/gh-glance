@@ -36,7 +36,7 @@ See at a glance the issues and pull requests that need you, with review and CI s
 
 1. Install [GitHub CLI](https://cli.github.com/) and sign in with `gh auth login`.
 2. Open the **GH Glance** view in the Activity Bar.
-3. Click an item to show its details (description, CI checks, unresolved review comments, reviews and comments) in an editor tab. Review comments show the lines they refer to. For pull requests, the Files Changed tab shows the diff. Use the arrow icon to open it in the browser, or right-click for more actions.
+3. Click an item to show its details (description, CI checks, unresolved review comments, reviews and comments) in an editor tab. Review comments show the lines they refer to. For pull requests, the Files Changed tab shows the diff and the Artifacts tab shows the [pull request artifacts](https://docs.github.com/en/pull-requests/reference/pull-request-artifacts) for the latest commit (scripts in HTML artifacts do not run). Use the arrow icon to open it in the browser, or right-click for more actions.
 4. Use the search icon in the view title to search across issues and pull requests.
 5. Click the sparkle icon on an item to ask an AI tool about it.
 
