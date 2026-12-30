@@ -2,7 +2,9 @@ import * as vscode from 'vscode';
 import { GhClient, GhError } from '../github/ghClient';
 import type { CategoryResult } from '../github/model';
 import { execFileRunner } from '../github/processRunner';
-import { ChangeEvent, diffDashboards } from '../notify/diff';
+import { ChangeTracker } from '../notify/changeTracker';
+import type { ChangeEvent } from '../notify/diff';
+import type { NotificationGate } from '../notify/gate';
 import { DashboardProvider, HostState } from '../view/dashboardProvider';
 import { notificationMessage, summarize } from '../view/presentation';
 import { workspaceRepos } from '../git/workspaceRemotes';
@@ -18,6 +20,9 @@ import {
 /** 一度にこれより多く変化した時は、まとめて 1 つの通知にする */
 const MAX_SEPARATE_NOTIFICATIONS = 3;
 
+/** 起動した直後のエラーは、この時間の間に同じものを知らせていれば知らせない。同時に開いた別のウィンドウと重ねないため */
+const STARTUP_ERROR_WINDOW_MS = 60 * 60_000;
+
 /** 範囲（開いているリポジトリかすべてか）を覚えておくキー。ワークスペースごとに覚える */
 const SCOPE_KEY = 'ghGlance.scope';
 
@@ -26,19 +31,22 @@ export class DashboardController implements vscode.Disposable {
   private config: Config = readConfig();
   private states = new Map<string, HostState>();
   /** 通知の比べる相手。一覧の範囲に関わらず、すべてのリポジトリの前回の結果 */
-  private baselines = new Map<string, CategoryResult[]>();
+  private readonly changes = new ChangeTracker();
   /** 前回の取得で一覧を絞ったリポジトリ。undefined は絞っていない */
   private scope: Map<string, string[]> | undefined;
   private timer: ReturnType<typeof setInterval> | undefined;
   private running: Promise<void> | undefined;
-  /** 同じエラーを自動更新のたびに通知しないよう、前回に知らせた内容を覚える */
-  private lastShownError = new Map<string, string>();
+  /** ホストごとに、最後に取得できた日時。これより後に知らせたエラーは、自動更新では知らせ直さない */
+  private readonly lastLoadedAt = new Map<string, number>();
+  /** まだ取得できていないホストで、lastLoadedAt の代わりに使う日時 */
+  private errorsSince = Date.now() - STARTUP_ERROR_WINDOW_MS;
   private readonly statusBarItem: vscode.StatusBarItem;
 
   constructor(
     /** 先頭は PR の一覧。レビュー依頼の数のバッジはそこに付ける */
     private readonly views: { provider: DashboardProvider; treeView: vscode.TreeView<unknown> }[],
-    private readonly memento: vscode.Memento
+    private readonly memento: vscode.Memento,
+    private readonly gate: NotificationGate
   ) {
     this.statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 50);
     this.statusBarItem.command = 'ghGlance.pullRequests.focus';
@@ -74,15 +82,32 @@ export class DashboardController implements vscode.Disposable {
 
   start(): void {
     this.applyConfig();
+    void this.gate.cleanUp();
+    if (vscode.window.state.focused) {
+      void this.gate.markFocused();
+    }
     void this.refresh(false);
+  }
+
+  /** ウィンドウが前面に来た時に呼ぶ。裏にある間に知らせなかったことを、ここで知らせる */
+  async windowFocused(): Promise<void> {
+    await this.gate.markFocused();
+    await this.notifyChanges();
+    for (const host of this.shownHosts()) {
+      const error = this.states.get(host)?.error;
+      if (error) {
+        await this.showError(host, error, false);
+      }
+    }
   }
 
   /** 設定が変わった時に呼ぶ。ホストや条件が変われば、前回の結果は比べる相手にならない */
   reloadConfig(): void {
     this.config = readConfig();
     this.states.clear();
-    this.baselines.clear();
-    this.lastShownError.clear();
+    this.changes.clear();
+    this.lastLoadedAt.clear();
+    this.errorsSince = Date.now();
     this.applyConfig();
     void this.refresh(false);
   }
@@ -115,7 +140,7 @@ export class DashboardController implements vscode.Disposable {
     for (const host of [...this.states.keys()]) {
       if (!this.config.hosts.includes(host)) {
         this.states.delete(host);
-        this.baselines.delete(host);
+        this.changes.delete(host);
       }
     }
     this.render();
@@ -133,6 +158,7 @@ export class DashboardController implements vscode.Disposable {
     }
     this.render();
 
+    const startedAt = Date.now();
     await Promise.all(
       config.hosts.map(async (host) => {
         const repos = scope?.get(host);
@@ -152,10 +178,7 @@ export class DashboardController implements vscode.Disposable {
             : Promise.resolve(undefined),
         ]);
         if (all.status === 'fulfilled' && all.value !== undefined) {
-          if (config.notifications) {
-            this.notify(diffDashboards(this.baselines.get(host), all.value.categories));
-          }
-          this.baselines.set(host, all.value.categories);
+          this.changes.update(host, all.value.categories, startedAt);
         }
         if (!shown) {
           return;
@@ -165,7 +188,9 @@ export class DashboardController implements vscode.Disposable {
         if (result.status === 'fulfilled' && result.value !== undefined) {
           const { categories, warnings } = result.value;
           this.states.set(host, { host, categories, warnings, loading: false });
-          this.lastShownError.delete(host);
+          this.lastLoadedAt.set(host, startedAt);
+          await this.gate.release(this.notInstalledKey());
+          await this.gate.release(notAuthenticatedKey(host));
         } else {
           const reason = result.status === 'rejected' ? result.reason : undefined;
           const error = reason instanceof Error ? reason : new Error(String(reason));
@@ -176,11 +201,18 @@ export class DashboardController implements vscode.Disposable {
             error,
             loading: false,
           });
-          this.showError(host, error, manual);
         }
       })
     );
     this.render();
+
+    await this.notifyChanges();
+    for (const host of this.shownHosts()) {
+      const error = this.states.get(host)?.error;
+      if (error) {
+        await this.showError(host, error, manual);
+      }
+    }
   }
 
   /** 一覧に出すホスト。リポジトリで絞る時は、開いているリポジトリのあるホストだけ */
@@ -232,6 +264,32 @@ export class DashboardController implements vscode.Disposable {
     this.statusBarItem.show();
   }
 
+  /** 知らせるのは、最後に前面にあったウィンドウだけにする。ほかのウィンドウは、前面に来た時に知らせる */
+  private async shouldNotify(): Promise<boolean> {
+    return vscode.window.state.focused || (await this.gate.isLastFocused());
+  }
+
+  /** 前回に知らせた時から変わったことのうち、ほかのウィンドウが知らせていないものを知らせる */
+  private async notifyChanges(): Promise<void> {
+    if (this.config.notifications && !(await this.shouldNotify())) {
+      return;
+    }
+    // 取得の終わりとウィンドウの切り替えが重なっても 2 度知らせないよう、待たずにすべて取り出す
+    const unseen = this.changes.hosts.map((host) => this.changes.take(host));
+    if (!this.config.notifications) {
+      return;
+    }
+    for (const { events, since } of unseen) {
+      const unclaimed: ChangeEvent[] = [];
+      for (const event of events) {
+        if (await this.gate.claim(event.type + ':' + event.item.url, since)) {
+          unclaimed.push(event);
+        }
+      }
+      this.notify(unclaimed);
+    }
+  }
+
   private notify(events: ChangeEvent[]): void {
     if (events.length === 0) {
       return;
@@ -265,12 +323,37 @@ export class DashboardController implements vscode.Disposable {
     }
   }
 
-  private showError(host: string, error: Error, manual: boolean): void {
-    const key = (error instanceof GhError ? error.reason : 'other') + ':' + error.message;
-    if (!manual && this.lastShownError.get(host) === key) {
+  /** gh の場所の設定を変えても見つからない時は、もう一度知らせる */
+  private notInstalledKey(): string {
+    return 'notInstalled:' + this.config.ghPath;
+  }
+
+  /**
+   * エラーを知らせると記録し、まだ知らせていなければ true を返す。
+   * gh の準備の案内は一覧にも出し続けるので、解決するまで 1 度だけにする
+   */
+  private claimError(host: string, error: Error): Promise<boolean> {
+    const reason = error instanceof GhError ? error.reason : 'other';
+    if (reason === 'notInstalled') {
+      return this.gate.claimOnce(this.notInstalledKey());
+    }
+    if (reason === 'notAuthenticated') {
+      return this.gate.claimOnce(notAuthenticatedKey(host));
+    }
+    return this.gate.claim(
+      ['error', host, reason, error.message].join(':'),
+      this.lastLoadedAt.get(host) ?? this.errorsSince
+    );
+  }
+
+  /** 手動の更新では、知らせたことがあっても必ず知らせる */
+  private async showError(host: string, error: Error, manual: boolean): Promise<void> {
+    if (!manual && !(await this.shouldNotify())) {
       return;
     }
-    this.lastShownError.set(host, key);
+    if (!(await this.claimError(host, error)) && !manual) {
+      return;
+    }
     if (error instanceof GhError && error.reason === 'notAuthenticated') {
       const signIn = vscode.l10n.t('Sign In');
       void vscode.window
@@ -297,6 +380,10 @@ export class DashboardController implements vscode.Disposable {
       vscode.l10n.t('GH Glance: could not load from {0}: {1}', host, error.message)
     );
   }
+}
+
+function notAuthenticatedKey(host: string): string {
+  return 'notAuthenticated:' + host;
 }
 
 /** 複数のホストの結果を、一覧の種類ごとに足し合わせる（件数の集計用） */

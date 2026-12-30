@@ -3,6 +3,12 @@
 All notable changes to this extension are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+- Your pull requests with failed CI or merge conflicts are listed under Needs Your Action, even while they wait for review or are approved. Drafts move there only when they get a review
+- With several windows open, a change is notified once, in the window you used last. The other windows no longer repeat it
+- The warning that GitHub CLI is missing or not signed in is shown once instead of every time VS Code starts. The sidebar keeps showing what to do, and refreshing by hand shows the warning again
+
 ## [0.3.0]
 
 - The details panel has an Artifacts tab for pull requests, showing the Markdown and HTML artifacts for the latest commit. HTML artifacts are shown in isolation with scripts disabled. The tab is hidden on servers without pull request artifacts
