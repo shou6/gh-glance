@@ -7,6 +7,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - The Marketplace name, description, categories and keywords now say that the extension is for GitHub pull requests and issues. The view and commands are still named GH Glance
 - The README starts with what you can see and how to get started, and explains how to use GH Glance with the GitHub Pull Requests extension
+- Your pull requests with failed CI or merge conflicts are listed under Needs Your Action, even while they wait for review or are approved. Drafts move there only when they get a review
+- With several windows open, a change is notified once, in the window you used last. The other windows no longer repeat it
+- The warning that GitHub CLI is missing or not signed in is shown once instead of every time VS Code starts. The sidebar keeps showing what to do, and refreshing by hand shows the warning again
 
 ## [0.3.0]
 

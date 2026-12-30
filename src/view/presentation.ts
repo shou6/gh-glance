@@ -42,17 +42,24 @@ export function categoryExpanded(id: CategoryId): boolean {
   return !isIssueCategory(id);
 }
 
-/** 自分の PR の分類。変更の要求とコメントは、どちらも自分の対応を待っているのでまとめる */
+/** 自分の PR の分類。変更の要求、コメント、CI の失敗、競合は、どれも自分の対応を待っているのでまとめる */
 export type ReviewGroupId = 'needsAction' | 'waiting' | 'approved' | 'noReviewer';
 
-function reviewGroupOf(state: ReviewState | undefined): ReviewGroupId {
-  switch (state) {
+/**
+ * CI の失敗と競合は、レビュー待ちや承認済みでも作者が直すまで進まないので、対応が必要に入れる。
+ * ドラフトは作業の途中なので、レビューが付いた時だけにする
+ */
+function reviewGroupOf(item: WorkItem): ReviewGroupId {
+  if (!item.isDraft && (isFailing(item.checkState) || item.mergeable === 'CONFLICTING')) {
+    return 'needsAction';
+  }
+  switch (item.reviewState) {
     case 'changesRequested':
     case 'commented':
       return 'needsAction';
     case 'waiting':
     case 'approved':
-      return state;
+      return item.reviewState;
     default:
       return 'noReviewer';
   }
@@ -71,11 +78,11 @@ export interface ReviewGroup {
   items: WorkItem[];
 }
 
-/** 自分の PR をレビューの進み具合で分ける。項目の無い分類は返さない */
+/** 自分の PR を、対応の要否とレビューの進み具合で分ける。項目の無い分類は返さない */
 export function reviewGroups(items: WorkItem[]): ReviewGroup[] {
   return REVIEW_GROUP_ORDER.map((id) => ({
     id,
-    items: items.filter((item) => reviewGroupOf(item.reviewState) === id),
+    items: items.filter((item) => reviewGroupOf(item) === id),
   })).filter((group) => group.items.length > 0);
 }
 
@@ -317,19 +324,14 @@ export function notificationMessage(t: Translate, event: ChangeEvent): string {
 export interface Summary {
   /** 自分へのレビュー依頼の総数 */
   reviewRequests: number;
-  /** 自分の PR のうち、CI の失敗、変更の要求、競合のどれかがあるもの（ドラフトは除く） */
+  /** 自分の PR のうち、「対応が必要」に入るもの（ドラフトは除く） */
   needsAttention: number;
 }
 
 export function summarize(categories: CategoryResult[]): Summary {
   const find = (id: CategoryId): CategoryResult | undefined => categories.find((c) => c.id === id);
   const needsAttention = (find('createdPullRequests')?.items ?? []).filter(
-    (item) =>
-      !item.isDraft &&
-      (isFailing(item.checkState) ||
-        item.reviewState === 'changesRequested' ||
-        item.reviewState === 'commented' ||
-        item.mergeable === 'CONFLICTING')
+    (item) => !item.isDraft && reviewGroupOf(item) === 'needsAction'
   ).length;
   return { reviewRequests: find('reviewRequests')?.totalCount ?? 0, needsAttention };
 }

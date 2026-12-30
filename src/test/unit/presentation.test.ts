@@ -144,6 +144,43 @@ suite('reviewGroups', () => {
     );
   });
 
+  test('CI の失敗と競合は、レビューの状態に関わらず対応が必要にする', () => {
+    const groups = reviewGroups([
+      pr({ url: 'a', reviewState: 'approved', checkState: 'FAILURE' }),
+      pr({ url: 'b', reviewState: 'waiting', checkState: 'ERROR' }),
+      pr({ url: 'c', reviewState: 'waiting', mergeable: 'CONFLICTING' }),
+      pr({ url: 'd', mergeable: 'CONFLICTING' }),
+    ]);
+    assert.deepStrictEqual(
+      groups.map((g) => [g.id, g.items.map((item) => item.url)]),
+      [['needsAction', ['a', 'b', 'c', 'd']]]
+    );
+  });
+
+  test('CI の実行中、競合を判定できていない PR、ドラフトの CI の失敗と競合は、対応が必要にしない', () => {
+    const groups = reviewGroups([
+      pr({ url: 'a', reviewState: 'approved', checkState: 'SUCCESS', mergeable: 'MERGEABLE' }),
+      pr({ url: 'b', reviewState: 'waiting', checkState: 'PENDING', mergeable: 'UNKNOWN' }),
+      pr({ url: 'c', reviewState: 'waiting', isDraft: true, checkState: 'FAILURE' }),
+      pr({ url: 'd', isDraft: true, mergeable: 'CONFLICTING' }),
+    ]);
+    assert.deepStrictEqual(
+      groups.map((g) => [g.id, g.items.map((item) => item.url)]),
+      [
+        ['waiting', ['b', 'c']],
+        ['approved', ['a']],
+        ['noReviewer', ['d']],
+      ]
+    );
+  });
+
+  test('ドラフトでも、レビューが付けば対応が必要にする', () => {
+    assert.deepStrictEqual(
+      reviewGroups([pr({ isDraft: true, reviewState: 'changesRequested' })]).map((g) => g.id),
+      ['needsAction']
+    );
+  });
+
   test('状態の無い項目はレビュアー未設定にする', () => {
     assert.deepStrictEqual(
       reviewGroups([pr()]).map((g) => g.id),

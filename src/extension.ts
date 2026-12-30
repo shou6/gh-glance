@@ -1,6 +1,8 @@
+import { randomUUID } from 'crypto';
 import * as vscode from 'vscode';
 import { registerCommands } from './dashboard/commands';
 import { DashboardController } from './dashboard/controller';
+import { NotificationGate } from './notify/gate';
 import { DashboardNode, DashboardProvider } from './view/dashboardProvider';
 import { DetailPanels } from './view/detailPanel';
 
@@ -15,7 +17,12 @@ export function activate(context: vscode.ExtensionContext): void {
     });
     return { provider, treeView };
   });
-  const controller = new DashboardController(views, context.workspaceState);
+  // 記録はウィンドウの間で分け合うので、ワークスペースごとではないフォルダーに置く
+  const gate = new NotificationGate(
+    vscode.Uri.joinPath(context.globalStorageUri, 'notifications').fsPath,
+    randomUUID()
+  );
+  const controller = new DashboardController(views, context.workspaceState, gate);
   const panels = new DetailPanels(controller);
   context.subscriptions.push(
     panels,
@@ -31,6 +38,11 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.workspace.onDidChangeConfiguration((event) => {
       if (event.affectsConfiguration('ghGlance')) {
         controller.reloadConfig();
+      }
+    }),
+    vscode.window.onDidChangeWindowState((state) => {
+      if (state.focused) {
+        void controller.windowFocused();
       }
     }),
     vscode.workspace.onDidChangeWorkspaceFolders(() => controller.workspaceChanged())
