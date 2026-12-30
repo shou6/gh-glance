@@ -52,6 +52,37 @@ suite('NotificationGate', () => {
     assert.deepStrictEqual(results.sort(), [false, true]);
   });
 
+  test('複数のウィンドウが同時に呼んでも、知らせるのは 1 つだけ', async () => {
+    const windows = ['a', 'b', 'c', 'd'].map((id) => open(id));
+    for (const key of ['ci:1', 'ci:2', 'ci:3']) {
+      const claims = await Promise.all(windows.map((w) => w.claim(key, 900)));
+      assert.strictEqual(claims.filter(Boolean).length, 1);
+      const once = await Promise.all(windows.map((w) => w.claimOnce(key)));
+      assert.strictEqual(once.filter(Boolean).length, 1);
+    }
+    assert.deepStrictEqual(await fs.readdir(path.join(dir, 'locks')), []);
+  });
+
+  test('記録の途中で落ちたウィンドウのロックが残っていても、知らせる', async () => {
+    const a = open('a');
+    await a.claimOnce('notInstalled');
+    const [name] = await fs.readdir(path.join(dir, 'once'));
+    await a.release('notInstalled');
+    const lock = path.join(dir, 'locks', name);
+    await fs.writeFile(lock, '');
+    const old = new Date(Date.now() - 60_000);
+    await fs.utimes(lock, old, old);
+    assert.strictEqual(await a.claimOnce('notInstalled'), true);
+    assert.deepStrictEqual(await fs.readdir(path.join(dir, 'locks')), []);
+  });
+
+  test('ほかのウィンドウで解決した後にまた起きた時は、前に知らせたウィンドウでも知らせる', async () => {
+    const a = open('a');
+    assert.strictEqual(await a.claimOnce('notAuthenticated'), true);
+    await open('b').release('notAuthenticated');
+    assert.strictEqual(await a.claimOnce('notAuthenticated'), true);
+  });
+
   test('claimOnce は、開き直しても、解決するまで 1 度だけ', async () => {
     assert.strictEqual(await open('a').claimOnce('notInstalled'), true);
     now += 365 * DAY_MS;
