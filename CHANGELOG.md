@@ -3,6 +3,11 @@
 All notable changes to this extension are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+- The Marketplace name, description, categories and keywords now say that the extension is for GitHub pull requests and issues. The view and commands are still named GH Glance
+- The README starts with what you can see and how to get started, and explains how to use GH Glance with the GitHub Pull Requests extension
+
 ## [0.3.0]
 
 - The details panel has an Artifacts tab for pull requests, showing the Markdown and HTML artifacts for the latest commit. HTML artifacts are shown in isolation with scripts disabled. The tab is hidden on servers without pull request artifacts

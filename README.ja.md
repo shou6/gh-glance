@@ -4,11 +4,27 @@
 
 [English](README.md)
 
-自分の対応が要る Issue と PR を、レビューと CI の状態つきで VS Code のサイドバーに一覧する。GitHub CLI（`gh`）のサインインをそのまま使うので、別のトークンを用意せずに github.com と GitHub Enterprise Server で使える。
+自分の対応が要る GitHub の PR（Pull Request）と Issue を、VS Code のサイドバーで確かめる。レビューを待っている人、CI が失敗した PR、変更を要求された PR、競合している PR が分かる。
+
+- **次にすることが分かる**：アイコンの色、ステータスバーの件数、通知で、変わったことを知らせる
+- **複数のリポジトリをまとめて見られる**：ウィンドウで開いているリポジトリだけでなく、開いていないリポジトリも含めたすべてを一覧できる
+- **別のトークンが要らない**：[GitHub CLI](https://cli.github.com/)（`gh`）のサインインをそのまま使う。github.com と GitHub Enterprise Server に対応する
 
 ![サイドバーの PR と Issue の一覧](images/sidebar.png)
 
 ![エディターのタブに開いた PR の詳細](images/detail-panel.png)
+
+## 使い方
+
+1. [GitHub CLI](https://cli.github.com/) を入れ、`gh auth login` でサインインする。GitHub の情報を読むのに必要
+2. アクティビティバーの **GH Glance** を開く
+3. 行をクリックすると、エディターのタブに詳細（本文、CI のチェック、未解決のレビューコメント、レビュー、コメント）を表示する。レビューの行へのコメントには、対象の行の差分を付ける。PR は「変更されたファイル」のタブで差分を、「Artifacts」のタブで最新のコミットに対する [Artifact](https://docs.github.com/en/pull-requests/reference/pull-request-artifacts) を見られる（HTML の Artifact のスクリプトは動かない）。矢印のアイコンでブラウザーで開き、右クリックでほかの操作を選べる
+4. ビューの上部の検索アイコンで、Issue と PR をまたいで検索する
+5. 行のきらめきアイコンで、その Issue や PR を AI に頼む
+
+## GitHub Pull Requests との使い分け
+
+公式の [GitHub Pull Requests](https://marketplace.visualstudio.com/items?itemName=GitHub.vscode-pull-request-github) は、PR の作成、チェックアウト、エディターでのレビューなど、PR の作業をするための拡張機能。GH Glance は、自分の対応が要る PR と Issue に気づき、ブラウザーや AI ツールに渡すためのもの。GH Glance だけでも、公式の拡張機能と並べても使える。
 
 ## 機能
 
@@ -31,14 +47,6 @@
   - **プロンプトをコピー**：好きな AI ツールに貼り付けられるようコピーする
 
   Claude Code と Copilot Chat はウィンドウで開いているリポジトリで作業するので、先にその Issue や PR のリポジトリのフォルダーが開いているかを確かめる。プロンプトでは、承認するまで commit や push をしないよう頼む
-
-## 使い方
-
-1. [GitHub CLI](https://cli.github.com/) を入れ、`gh auth login` でサインインする
-2. アクティビティバーの **GH Glance** を開く
-3. 行をクリックすると、エディターのタブに詳細（本文、CI のチェック、未解決のレビューコメント、レビュー、コメント）を表示する。レビューの行へのコメントには、対象の行の差分を付ける。PR は「変更されたファイル」のタブで差分を、「Artifacts」のタブで最新のコミットに対する [Artifact](https://docs.github.com/en/pull-requests/reference/pull-request-artifacts) を見られる（HTML の Artifact のスクリプトは動かない）。矢印のアイコンでブラウザーで開き、右クリックでほかの操作を選べる
-4. ビューの上部の検索アイコンで、Issue と PR をまたいで検索する
-5. 行のきらめきアイコンで、その Issue や PR を AI に頼む
 
 ## 設定
 
