@@ -10,9 +10,9 @@
 - **複数のリポジトリをまとめて見られる**：ウィンドウで開いているリポジトリだけでなく、開いていないリポジトリも含めたすべてを一覧できる
 - **別のトークンが要らない**：[GitHub CLI](https://cli.github.com/)（`gh`）のサインインをそのまま使う。github.com と GitHub Enterprise Server に対応する
 
-![サイドバーの PR と Issue の一覧](images/sidebar.ja.png)
+![サイドバーの PR と Issue の一覧](images/sidebar.png)
 
-![エディターのタブに開いた PR の詳細](images/detail-panel.ja.png)
+![エディターのタブに開いた PR の詳細](images/detail-panel.png)
 
 ## 使い方
 
