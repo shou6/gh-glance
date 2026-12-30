@@ -3,7 +3,7 @@
 All notable changes to this extension are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [0.4.0]
 
 - The Marketplace name, description, categories and keywords now say that the extension is for GitHub pull requests and issues. The view and commands are still named GH Glance
 - The README starts with what you can see and how to get started, and explains how to use GH Glance with the GitHub Pull Requests extension
