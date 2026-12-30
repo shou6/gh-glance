@@ -1,6 +1,6 @@
 {
   "name": "gh-glance",
-  "displayName": "GH Glance",
+  "displayName": "GH Glance - Pull Requests & Issues for GitHub",
   "description": "%description%",
   "version": "0.3.0",
   "publisher": "shou6",
@@ -23,15 +23,22 @@
     "vscode": "^1.140.0"
   },
   "categories": [
-    "Other",
-    "Visualization"
+    "SCM Providers",
+    "Other"
   ],
   "keywords": [
     "github",
+    "github cli",
     "gh",
     "pull request",
+    "pull requests",
+    "pr",
     "issue",
+    "issues",
+    "code review",
     "review",
+    "ci",
+    "notifications",
     "dashboard"
   ],
   "activationEvents": [

@@ -4,11 +4,27 @@
 
 [日本語](README.ja.md)
 
-See at a glance the issues and pull requests that need you, with review and CI status, right in the VS Code sidebar. It uses your GitHub CLI (`gh`) sign-in, so it works with github.com and GitHub Enterprise Server without another token.
+See the GitHub pull requests and issues that need you, right in the VS Code sidebar: who is waiting for your review, which of your pull requests failed CI, got changes requested or have merge conflicts.
+
+- **Know what to do next**: colored icons, a status bar count and notifications show what changed.
+- **Every repository in one place**: list the repositories open in the window, or all of your repositories, without opening them.
+- **No extra token**: uses your [GitHub CLI](https://cli.github.com/) (`gh`) sign-in, for github.com and GitHub Enterprise Server.
 
 ![Pull requests and issues in the sidebar](images/sidebar.png)
 
 ![Details of a pull request in an editor tab](images/detail-panel.png)
+
+## Getting started
+
+1. Install [GitHub CLI](https://cli.github.com/) and sign in with `gh auth login`. GH Glance needs it to read GitHub.
+2. Open the **GH Glance** view in the Activity Bar.
+3. Click an item to show its details (description, CI checks, unresolved review comments, reviews and comments) in an editor tab. Review comments show the lines they refer to. For pull requests, the Files Changed tab shows the diff and the Artifacts tab shows the [pull request artifacts](https://docs.github.com/en/pull-requests/reference/pull-request-artifacts) for the latest commit (scripts in HTML artifacts do not run). Use the arrow icon to open it in the browser, or right-click for more actions.
+4. Use the search icon in the view title to search across issues and pull requests.
+5. Click the sparkle icon on an item to ask an AI tool about it.
+
+## Using it with GitHub Pull Requests
+
+The official [GitHub Pull Requests](https://marketplace.visualstudio.com/items?itemName=GitHub.vscode-pull-request-github) extension is for working on a pull request: creating it, checking it out and reviewing it in the editor. GH Glance is for noticing which pull requests and issues need you, and handing them to the browser or an AI tool. You can use GH Glance on its own, or next to the official extension.
 
 ## Features
 
@@ -31,14 +47,6 @@ See at a glance the issues and pull requests that need you, with review and CI s
   - **Copy Prompt**: copies the prompt to paste into any AI tool.
 
   Claude Code and Copilot Chat work on the repository open in the window, so GH Glance checks that the folder of the item's repository is open first. The prompt asks the AI not to commit or push until you approve.
-
-## Usage
-
-1. Install [GitHub CLI](https://cli.github.com/) and sign in with `gh auth login`.
-2. Open the **GH Glance** view in the Activity Bar.
-3. Click an item to show its details (description, CI checks, unresolved review comments, reviews and comments) in an editor tab. Review comments show the lines they refer to. For pull requests, the Files Changed tab shows the diff and the Artifacts tab shows the [pull request artifacts](https://docs.github.com/en/pull-requests/reference/pull-request-artifacts) for the latest commit (scripts in HTML artifacts do not run). Use the arrow icon to open it in the browser, or right-click for more actions.
-4. Use the search icon in the view title to search across issues and pull requests.
-5. Click the sparkle icon on an item to ask an AI tool about it.
 
 ## Settings
 
