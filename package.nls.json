@@ -1,5 +1,5 @@
 {
-  "description": "See the issues and pull requests you created, are assigned to, or are asked to review, with review and CI status, using GitHub CLI.",
+  "description": "GitHub pull requests and issues that need you, at a glance: review requests, CI status, approvals and merge conflicts in the sidebar, with notifications. Uses GitHub CLI (gh).",
   "view.pullRequests": "Pull Requests",
   "view.issues": "Issues",
   "command.refresh": "Refresh",

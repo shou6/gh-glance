@@ -1,5 +1,5 @@
 {
-  "description": "GitHub CLI を使い、自分が作成した・アサインされた・レビューを依頼された Issue と PR を、レビューと CI の状態つきで一覧する。",
+  "description": "自分の対応が要る GitHub の PR（Pull Request）と Issue を、サイドバーで一目で確かめる。レビュー依頼、CI の状態、承認、競合を表示し、変化を通知する。GitHub CLI（gh）を使う。",
   "view.pullRequests": "PR",
   "view.issues": "Issue",
   "command.refresh": "最新の情報に更新",
