@@ -1,6 +1,6 @@
 {
   "name": "gh-glance",
-  "displayName": "GH Glance - Pull Requests & Issues for GitHub",
+  "displayName": "GH Glance - Pull Requests (PR) & Issues for GitHub",
   "description": "%description%",
   "version": "0.4.1",
   "publisher": "shou6",
