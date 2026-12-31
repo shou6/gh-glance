@@ -1,5 +1,5 @@
 {
-  "description": "GitHub pull requests and issues that need you, at a glance: review requests, CI status, approvals and merge conflicts in the sidebar, with notifications. Uses GitHub CLI (gh).",
+  "description": "GitHub pull requests (PRs) and issues that need you, at a glance. See PR and issue status in the sidebar: review requests, CI status, approvals and merge conflicts, with notifications. Uses GitHub CLI (gh).",
   "view.pullRequests": "Pull Requests",
   "view.issues": "Issues",
   "command.refresh": "Refresh",

@@ -4,7 +4,7 @@
 
 [日本語](README.ja.md)
 
-See the GitHub pull requests and issues that need you, right in the VS Code sidebar: who is waiting for your review, which of your pull requests failed CI, got changes requested or have merge conflicts.
+See the GitHub pull requests (PRs) and issues that need you, right in the VS Code sidebar: who is waiting for your review, which of your PRs failed CI, got changes requested or have merge conflicts.
 
 - **Know what to do next**: colored icons, a status bar count and notifications show what changed.
 - **Every repository in one place**: list the repositories open in the window, or all of your repositories, without opening them.

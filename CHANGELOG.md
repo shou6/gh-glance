@@ -3,6 +3,10 @@
 All notable changes to this extension are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+- The Marketplace description and the README also say "PR", so that the extension is easier to find when searching for "GitHub PR"
+
 ## [0.4.0]
 
 - The Marketplace name, description, categories and keywords now say that the extension is for GitHub pull requests and issues. The view and commands are still named GH Glance
